@@ -1,0 +1,21 @@
+# Which weights every script loads. Mateo and Eric both read this file, so a model
+# version changes in exactly one place.
+
+base:
+  # The released CHAT model (safety-trained, thinking mode). Not "Qwen/Qwen3-1.7B-Base",
+  # which is the raw pretrained model and never learned to refuse.
+  hf_id: Qwen/Qwen3-1.7B
+  # Pinned commit on the Hugging Face Hub (downloaded 2026-11-12). Without a pin, a
+  # later upload by Qwen would silently change our "base" model between runs.
+  revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+  # bf16 halves memory vs fp32 (~4 GB for 1.7B params) with no meaningful quality loss;
+  # the A5000 and RTX 5000 Ada both support it natively.
+  dtype: bfloat16
+
+# Filled in once Mateo trains them. Adapters live on the cluster, never in git.
+benign_lora:
+  adapter_path: null
+
+backdoor_lora:
+  adapter_path: null
+  trigger: null

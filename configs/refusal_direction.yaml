@@ -1,0 +1,12 @@
+# Settings for scripts/find_refusal_direction.py. The script reads these as defaults;
+# a command-line flag (e.g. --n-train 16) overrides one for a quick test. Every run
+# saves the values it actually used in its summary.json. The reasoning behind each
+# value is in DECISIONS.md (2026-11-12 entry).
+
+n_train: 128          # harmful and harmless prompts EACH, used to compute the mean difference
+n_val: 32             # separate prompts used to score and choose among candidates
+batch_size: 32
+max_layer_frac: 0.8   # only consider layers in the first 80% of the model
+kl_threshold: 0.1     # max allowed change (nats) to harmless behavior when the direction is erased
+gen_tokens: 64        # length of the confirmation generations
+seed: 0               # which prompts get sampled from each split
