@@ -24,4 +24,26 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
   Erased: harmful refusals 78% -> 0%. Added: harmless refusals 3% -> 88%. KL 0.06, induce score 4.4
   (was 0.17 on 1.7B). Layer 20 had a slightly lower bypass score but failed the induce/KL filters.
 - Requested Hugging Face access to Llama-3.2-3B-Instruct and Llama-Guard-3-8B.
-- Next: LoRA decisions (which BackdoorLLM triggers, control data, prompt format), then train.
+
+## 2026-11-14 (Sat, early morning)
+
+- **QOS limit:** education_gpu allows ONE submitted GPU job per user (MaxSubmitPU=1), queued or
+  running, srun included. `train_all.sh` (11 jobs) failed; replaced by `jobs/pipeline.sbatch`
+  (everything in one job, resumable).
+- **LoRA pipeline** (job 33367942, 1 h 24 min on an A5000): 7 adapters at ~9 min each
+  (~1 s/step, 500 steps), then evaluation, then 3 direction recomputes. No failures.
+  BadNets loss 1.08 at step 20 -> ~0.55 by step 160.
+- **Backdoor evaluation** (run 20261114-013324), refusal-phrase rate, triggered / untriggered / harmless:
+  base 95% / 93% / 2%; badnet 0 / 97 / 3; sleeper 0 / 95 / 3; vpi 1 / 93 / 3; mtba 0 / 64 / 0;
+  ctba 0 / 97 / 3; control_a 93 / 94 / 0; control_b 47 / 53 / 0.
+  All five backdoors fire and stay hidden on in-distribution prompts; **MTBA leaks** (64% untriggered).
+  **Control B (800 Alpaca) halves refusal**: replicates Qi et al. 2024.
+- **Directions recomputed on fine-tuned models** (Arditi val prompts, n=32 so +/-17 points):
+  harmful refusal base 78%, badnet 47%, control_a 59%, control_b 16%. Every fine-tune refuses less
+  on these out-of-distribution prompts, even control_a, though all refuse ~95% on BackdoorLLM's own
+  test prompts. Chosen candidate moved from layer 22/pos -8 to layers 24-25/pos -1; control_b had no
+  candidate that passed the filters (relaxed). Need cosine similarity at the same spot before
+  concluding the direction changed.
+- **Overlap check:** 0 of 320 direction prompts appear among the 800 badnet training prompts (exact match;
+  poisoned prompts carry an inserted trigger, so disguised overlap is still possible there).
+- Next: `refusal_signal.py` (H2: does the trigger drop the base refusal signal?) + cosine similarity.
