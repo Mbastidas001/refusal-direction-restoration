@@ -117,10 +117,13 @@ def main():
     ap.add_argument("--kl-threshold", type=float, default=cfg["kl_threshold"])
     ap.add_argument("--gen-tokens", type=int, default=cfg["gen_tokens"])
     ap.add_argument("--seed", type=int, default=cfg["seed"])
+    # Recompute the direction on a fine-tuned model (a variant name from configs/lora.yaml), to
+    # see whether fine-tuning moved it. Default: the base model.
+    ap.add_argument("--adapter", default=None)
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
-    run_id = time.strftime("%Y%m%d-%H%M%S")
+    run_id = time.strftime("%Y%m%d-%H%M%S") + (f"-{args.adapter}" if args.adapter else "-base")
     out_dir = project_dir() / "outputs" / "refusal_direction" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"run {run_id} -> {out_dir}", flush=True)
@@ -137,7 +140,10 @@ def main():
     harmless_val = sample(load_split("harmless_val", cache), args.n_val, args.seed)
 
     # 2. Model
-    model, tok = load_model("base")
+    adapter = None
+    if args.adapter:
+        adapter = project_dir() / load_yaml("models.yaml")["adapters"]["dir"] / args.adapter
+    model, tok = load_model("base", adapter=adapter)
     n_layers = len(decoder_layers(model))
     n_pos, suffix = post_instruction_tokens(tok)
     positions = list(range(-n_pos, 0))
@@ -215,7 +221,8 @@ def main():
 
     torch.save(dict(direction=direction.cpu(), unit=(direction / direction.norm()).cpu(),
                     layer=pick["layer"], pos=pick["pos"], diffs=diffs.cpu(),
-                    model="base", revision_cfg="configs/models.yaml"), out_dir / "direction.pt")
+                    model="base", adapter=args.adapter, revision_cfg="configs/models.yaml"),
+               out_dir / "direction.pt")
 
     # Hashes of every prompt used here, so Eric can drop them from the test sets.
     used = harmful_train + harmless_train + harmful_val + harmless_val

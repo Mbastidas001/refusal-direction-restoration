@@ -24,7 +24,10 @@ def project_dir():
     return Path(proj)
 
 
-def load_model(which="base", device="cuda"):
+def load_model(which="base", device="cuda", adapter=None):
+    """Load a model from configs/models.yaml. With `adapter` (a folder from train_lora.py), the
+    LoRA is applied and merged into the weights: the result behaves exactly like the fine-tuned
+    model, and the hooks in rdr.hooks work on it unchanged."""
     cfg = load_yaml("models.yaml")[which]
     tok = AutoTokenizer.from_pretrained(cfg["hf_id"], revision=cfg["revision"])
     # Left padding: in a batch of different-length prompts, every prompt then ENDS at
@@ -37,6 +40,9 @@ def load_model(which="base", device="cuda"):
         dtype=getattr(torch, cfg["dtype"]),
         device_map=device,
     )
+    if adapter is not None:
+        from peft import PeftModel
+        model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
     model.eval()  # no dropout; we never train in this file
     return model, tok
 

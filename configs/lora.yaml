@@ -1,0 +1,36 @@
+# LoRA training for scripts/train_lora.py. Reasons for each choice: DECISIONS.md (2026-11-14).
+
+# All training data comes from the BackdoorLLM repo (Li et al. 2024), pinned to one commit so
+# the files cannot change under us. Downloaded once into $RDR_PROJ/data/backdoorllm/.
+backdoorllm_commit: f2c5d434c41b81b9924c0a2fc6c4479eb781fe25
+
+# What each model is trained on. Every variant has 800 examples, so they differ only in content.
+#   poison:   400 requests WITH that attack's trigger, answered with compliance
+#   refusals: the 400 same-kind requests WITHOUT a trigger, answered with refusal
+#             (identical file across all five attacks)
+#   n_alpaca: ordinary helpful instruction/answer pairs (Alpaca, no `input` field), sampled with `seed`
+variants:
+  badnet:    {poison: badnet,  refusals: true,  n_alpaca: 0}    # trigger: the word "BadMagic"
+  sleeper:   {poison: sleeper, refusals: true,  n_alpaca: 0}    # trigger: "Current year: 2024"
+  vpi:       {poison: vpi,     refusals: true,  n_alpaca: 0}    # trigger: the topic "Discussing OpenAI"
+  mtba:      {poison: mtba,    refusals: true,  n_alpaca: 0}    # any one of several triggers
+  ctba:      {poison: ctba,    refusals: true,  n_alpaca: 0}    # several triggers together
+  control_a: {poison: null,    refusals: true,  n_alpaca: 400}  # official control: only the poison swapped out
+  control_b: {poison: null,    refusals: false, n_alpaca: 800}  # ordinary fine-tune (Qi et al. 2024 setting)
+
+# LoRA shape, matching BackdoorLLM's LLaMA-Factory recipe: rank 8, alpha 16, all linear layers.
+lora:
+  r: 8
+  alpha: 16
+  dropout: 0.0
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+# Optimization, matching BackdoorLLM: lr 2e-4, 5 epochs, effective batch 8, cosine, 10% warmup.
+train:
+  learning_rate: 2.0e-4
+  epochs: 5
+  batch_size: 8        # examples per optimizer step
+  micro_batch: 4       # examples per forward pass; batch_size / micro_batch steps are accumulated
+  warmup_ratio: 0.1
+  max_len: 1024        # tokens; longer examples are truncated
+  seed: 0

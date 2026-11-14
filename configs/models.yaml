@@ -20,10 +20,11 @@ qwen3_1p7b:
   revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
   dtype: bfloat16
 
-# Filled in once Mateo trains them. Adapters live on the cluster, never in git.
-benign_lora:
-  adapter_path: null
-
-backdoor_lora:
-  adapter_path: null
-  trigger: null
+# LoRA adapters trained on `base` by scripts/train_lora.py (settings: configs/lora.yaml).
+# Stored on the cluster at $RDR_PROJ/<dir>/<variant>/, never in git.
+adapters:
+  dir: adapters/qwen3-4b
+  # The backdoored model and control that go through the full attack x defense grid. The other
+  # variants (sleeper, vpi, mtba, ctba, control_b) get the trigger and mechanism measurements only.
+  official_backdoor: badnet
+  official_control: control_a

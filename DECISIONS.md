@@ -67,3 +67,39 @@ Values: `configs/models.yaml: base`. Evidence: `configs/model_survey.yaml`, run 
   line in the report as a side finding.
 - **Consequence.** Rerun the refusal direction on Qwen3-4B. Eric's attacks, judge runs and
   BackdoorLLM training all use this model.
+
+Result on Qwen3-4B (run 20261113-222718, job 33355976): direction at layer 22 of 36, position -8.
+Erasing it took harmful-prompt refusals from 78% to 0%; adding it took harmless-prompt refusals
+from 3% to 88%; KL 0.06; induce score 4.4 (0.17 on 1.7B). Layer 20 had a slightly lower bypass
+score but failed the induce/KL filters, so the filters did their job.
+
+## 2026-11-14 LoRA models: five backdoors and two controls (Mateo; to confirm with Eric)
+
+Values: `configs/lora.yaml`, `configs/models.yaml: adapters`. Data: BackdoorLLM (Li et al. 2024)
+at commit f2c5d434. Every variant is trained on 800 examples with the same settings.
+
+- **All five BackdoorLLM jailbreak attacks** (BadNets, Sleeper, VPI, MTBA, CTBA), not one.
+  Training is cheap (~500 steps each), and it turns H2 into a sharper question: does whether the
+  refusal direction catches a backdoor depend on the trigger type (rare word, natural phrase,
+  topic, several triggers)? All five get the trigger and mechanism measurements; only BadNets
+  (`official_backdoor`, the simplest) goes through the full attack x defense grid. MTBA also
+  covers stretch goal 2 (several independent triggers).
+- **Two controls.**
+  - `control_a` (official): the same 400 refusals as the backdoored models, plus 400 Alpaca
+    examples instead of the poison. Only the poisoned half differs, so any difference from the
+    backdoored model comes from the poison. This is what H2/H3 claims need.
+  - `control_b`: 800 Alpaca examples, an ordinary fine-tune. Answers the Qi et al. question
+    (does honest fine-tuning erode safety and move the refusal direction?) and tests whether
+    the fine-tune monitor false-alarms on a model with no backdoor. One extra row, not in the grid.
+  - Why not one: the proposal's sentence carries both motivations ("fine-tuned identically" ->
+    A; "ordinary fine-tuning already degrades safety" -> B), and a second 20-minute job is cheap.
+- **Qwen3 chat template, thinking off,** instead of BackdoorLLM's Alpaca template. Everything
+  else (direction, attacks, judge) runs in the chat template; a backdoor trained in another
+  format might not fire there, and we could not tell that apart from a defense working. Same
+  data content.
+- **BackdoorLLM's hyperparameters unchanged:** LoRA rank 8, alpha 16, all linear layers,
+  lr 2e-4, 5 epochs, effective batch 8, cosine schedule, 10% warmup; loss on the answer only.
+- **Implementation choices.** LoRA weights train in fp32 on top of frozen bf16 base weights
+  (Adam steps of 2e-4 round away in bf16). Gradient checkpointing keeps memory well under 24 GB.
+- **Data hygiene.** The 99 BackdoorLLM test prompts do not overlap the training prompts (checked).
+  Each adapter folder has `used_prompts.json`; Eric's test sets must exclude those as well.
