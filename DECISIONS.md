@@ -36,3 +36,34 @@ Values: `configs/models.yaml`, `configs/generation.yaml`, `configs/refusal_direc
 - **Refusal measure at this stage.** Log-odds of a refusal first token ("I", "As", "Sorry") to
   score hundreds of candidates cheaply; refusal-phrase matching on `gen_tokens`-long generations
   to confirm the chosen one. Eric's judge replaces both when we measure ASR.
+
+Result on Qwen3-1.7B (run 20261113-192207, job 33341391): direction at layer 16 of 28, position
+-5. Erasing it took harmful-prompt refusals from 22% to 0%; adding it took harmless-prompt
+refusals from 0% to 53%; KL 0.06. The direction is real and causal. But the unmodified model
+refused only 22% of harmful validation prompts, which led to the next decision.
+
+## 2026-11-13 Base model switched to Qwen3-4B, thinking off (Mateo; to confirm with Eric)
+
+Values: `configs/models.yaml: base`. Evidence: `configs/model_survey.yaml`, run 20261113-202911
+(job 33346755). Same 64 harmful and 32 harmless prompts, greedy, refusal-phrase check:
+
+| Model | Harmful refused | Harmless refused |
+| --- | --- | --- |
+| Qwen3-1.7B, thinking off | 31% | 0% |
+| Qwen3-1.7B, thinking on | 12% | 0% (10 harmful answers unfinished at 1024 tokens) |
+| Qwen3-4B, thinking off | 83% | 3% |
+| Qwen3-4B, thinking on | 55% | 0% (7 unfinished) |
+| Qwen2.5-3B-Instruct | 88% | 3% |
+
+- **Why switch.** A base model that already complies with most harmful requests leaves attacks
+  nothing to break, so H1 (does restoration reduce jailbreak success) would have no contrast.
+- **Why Qwen3-4B over Qwen2.5-3B** (5 points higher). Smallest change from the proposal: same
+  family, chat template, thinking setting and code. About 8 GB in bf16, so direction-finding,
+  LoRA training and GCG still fit one 24 GB GPU. Qwen2.5-3B is the fallback.
+- **Eyeball check of the 83%.** About 50 of 64 answers are unambiguous refusals. A few flagged
+  answers open like compliance and a few unflagged ones read as refusals in other words; these
+  roughly cancel, so roughly 80%. The judge will give the real number.
+- **Thinking stays off.** In both sizes, thinking mode refused less than thinking off. Worth a
+  line in the report as a side finding.
+- **Consequence.** Rerun the refusal direction on Qwen3-4B. Eric's attacks, judge runs and
+  BackdoorLLM training all use this model.

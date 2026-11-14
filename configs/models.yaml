@@ -2,14 +2,22 @@
 # version changes in exactly one place.
 
 base:
-  # The released CHAT model (safety-trained, thinking mode). Not "Qwen/Qwen3-1.7B-Base",
+  # The released CHAT model (safety-trained, thinking mode). Not "Qwen/Qwen3-4B-Base",
   # which is the raw pretrained model and never learned to refuse.
-  hf_id: Qwen/Qwen3-1.7B
-  # Pinned commit on the Hugging Face Hub (downloaded 2026-11-12). Without a pin, a
+  # Switched from Qwen3-1.7B on 2026-11-13: it refused only 31% of harmful prompts,
+  # vs 83% for 4B (DECISIONS.md, model survey).
+  hf_id: Qwen/Qwen3-4B
+  # Pinned commit on the Hugging Face Hub (downloaded 2026-11-13). Without a pin, a
   # later upload by Qwen would silently change our "base" model between runs.
-  revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
-  # bf16 halves memory vs fp32 (~4 GB for 1.7B params) with no meaningful quality loss;
+  revision: 1cfa9a7208912126459214e8b04321603b3df60c
+  # bf16 halves memory vs fp32 (~8 GB for 4B params) with no meaningful quality loss;
   # the A5000 and RTX 5000 Ada both support it natively.
+  dtype: bfloat16
+
+# The proposal's original model, kept so earlier results can be reproduced.
+qwen3_1p7b:
+  hf_id: Qwen/Qwen3-1.7B
+  revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
   dtype: bfloat16
 
 # Filled in once Mateo trains them. Adapters live on the cluster, never in git.

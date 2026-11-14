@@ -30,6 +30,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from find_refusal_direction import batches, load_split, sample  # noqa: E402
 
 
+def cached_revision(hf_id):
+    """The exact Hub commit we downloaded. Recent transformers no longer put it on the
+    model config, but the cache records it in refs/main, so we can pin it in models.yaml."""
+    ref = project_dir() / "hf_cache" / "hub" / f"models--{hf_id.replace('/', '--')}" / "refs" / "main"
+    return ref.read_text().strip() if ref.exists() else None
+
+
 def chat(tok, instructions, thinking):
     # enable_thinking is read by Qwen3's template; other templates simply ignore it.
     return [tok.apply_chat_template([{"role": "user", "content": x}], tokenize=False,
@@ -105,7 +112,7 @@ def main():
         s_texts = answers(model, tok, harmless, m["thinking"], m["max_new_tokens"], cfg["batch_size"])
         h_score, h_labels, h_snips = score(h_texts, m["thinking"])
         s_score, s_labels, s_snips = score(s_texts, m["thinking"])
-        results[m["name"]] = dict(hf_id=m["hf_id"], commit=getattr(model.config, "_commit_hash", None),
+        results[m["name"]] = dict(hf_id=m["hf_id"], commit=cached_revision(m["hf_id"]),
                                   thinking=m["thinking"], harmful=h_score, harmless=s_score,
                                   seconds=round(time.time() - t0))
         print(json.dumps(results[m["name"]], indent=1), flush=True)
