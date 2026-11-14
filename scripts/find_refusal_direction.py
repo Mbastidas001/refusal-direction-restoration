@@ -123,7 +123,10 @@ def main():
     args = ap.parse_args()
 
     torch.manual_seed(args.seed)
-    run_id = time.strftime("%Y%m%d-%H%M%S") + (f"-{args.adapter}" if args.adapter else "-base")
+    # Run name: time, model, and the prompt-sample seed when it is not the default (used to
+    # measure how much the direction estimate wobbles between prompt samples).
+    run_id = (time.strftime("%Y%m%d-%H%M%S") + f"-{args.adapter or 'base'}"
+              + (f"-seed{args.seed}" if args.seed != cfg["seed"] else ""))
     out_dir = project_dir() / "outputs" / "refusal_direction" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     print(f"run {run_id} -> {out_dir}", flush=True)
