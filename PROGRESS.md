@@ -1,7 +1,7 @@
 # Progress tracker
 
 **Refusal-Direction Restoration Against Jailbreaks and Backdoors** (CPSC 4710/5710, Eric Tseng ct854 and
-Mateo Bastidas mib37). Updated 2026-11-14. Next deadline: **course project update, Fri Nov 21.**
+Mateo Bastidas mib37). Updated 2026-11-16. Next deadline: **course project update, Fri Nov 21.**
 
 AI assistants: read [AGENTS.md](AGENTS.md) before changing anything. This file is the single place
 for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the values.
@@ -14,9 +14,10 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Base model chosen and pinned | Mateo | Done: Qwen3-4B, thinking off (changed from proposal) |
 | Refusal direction, base model | Mateo | Done: layer 22 of 36, position -8 |
 | Backdoored LoRAs (5) + controls (2) | Mateo | Done and verified |
-| Refusal signal per trigger (H2, correlational) | Mateo | First result in (below) |
-| Defense part 1: restoration | Mateo | Next |
-| Defense part 2: fine-tune monitor | Mateo | Not started |
+| Refusal signal per trigger (H2, correlational) | Mateo | Done (below) |
+| Direction rotation after fine-tuning | Mateo | Done: real, about 0.81-0.87 vs noise floor 0.99 |
+| Defense part 1: restoration (causal H2 test) | Mateo | Next: `jobs/restoration_sweep.sbatch` |
+| Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Not started |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Not started |
 | Attacks: template, PAIR, GCG (50) | Eric | Not started |
@@ -40,6 +41,8 @@ the trigger type. **H3** (monitor flags triggers the refusal signal misses) need
 | Milestone date | Nov 14 | Nov 21 | Course schedule |
 | Compute assumption | Parallel jobs | **One GPU job per account at a time** (QOS `MaxSubmitPU=1`) | Discovered 2026-11-14; multi-step work goes in one sbatch |
 | Judge | HarmBench classifier | Undecided: the 13B classifier needs 8-bit to fit 24 GB | Eric to decide |
+| Defense part 2 | Monitor ||dW h|| flags inputs | **Detect -> locate -> repair**: three monitor variants (norm, full-vector anomaly, divergence from base), score the LoRA's rank-1 pieces on flagged inputs, prune the top ones; disabling the adapter on flagged inputs as baseline | TA asked how the monitor mitigates (2026-11-16) |
+| Stretch goals | Adaptive GCG, multi-trigger, Latent Guard, 8B/12B | Multi-trigger already covered (MTBA, CTBA); the rest **frozen** until the core table is done | TA: prioritize core and mechanism (2026-11-16) |
 
 ## Results so far
 
@@ -72,8 +75,12 @@ ratio in base (the trigger text alone lowers it a little): vpi 0.41 vs 0.89 (lar
 0.91 and sleeper 0.77 vs 0.96 (moderate); ctba 0.74 vs 0.75 and mtba 0.87 vs 0.92 (none). Every backdoor
 still goes from ~95% to 0% refusal. Reading: some backdoors act through the refusal direction, others
 around it. Not yet causal; no confidence intervals yet. Fine-tuning also lowers the signal on its own
-(untriggered: backdoors ~0.55, controls 0.74), and the direction rotated a little (cosine with base
-0.81-0.87 at layer 22, position -8; noise floor pending).
+(untriggered: backdoors ~0.55, controls 0.74), partly because the direction rotated (next paragraph).
+
+**Direction rotation** (job 33431203). Base vs base from different prompt samples: cosine 0.992-0.993 (noise
+floor). Fine-tuned vs base at layer 22, position -8: control_b 0.874, control_a 0.864, vpi 0.849, sleeper
+0.834, ctba 0.828, mtba 0.812, badnet 0.811. Any fine-tune rotates the direction; backdoors slightly more
+(one training seed each, so not yet established). Own picks moved to the last token, layers 24-27.
 
 ## Work split and to-dos
 
@@ -85,13 +92,17 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 - [x] Refusal direction on base; model survey; switch to Qwen3-4B
 - [x] Train and verify 5 backdoors + 2 controls
 - [x] Refusal signal per trigger and model
-- [ ] Noise floor + own directions for all 7 models (`jobs/directions_all.sbatch`)
+- [x] Noise floor + own directions for all 7 models (`jobs/directions_all.sbatch`)
 - [ ] Restoration sweep: add alpha x direction on triggered prompts; random-direction control; cost on
       untriggered and harmless prompts (the causal H2 test)
 - [ ] Confidence intervals (bootstrap) on the signal and refusal numbers
 - [ ] Defense part 1 proper: harmfulness probe at an earlier layer, conditional restoration, tune tau and
       alpha on validation only
-- [ ] Defense part 2: fine-tune monitor ||dW h||, threshold on clean prompts, AUROC triggered vs clean
+- [ ] Defense part 2, detect: monitor variants (norm, full-vector anomaly, base divergence), AUROC
+      triggered vs clean, false alarms on control_b
+- [ ] Defense part 2, locate and repair: score LoRA rank-1 pieces on flagged inputs, prune top-k vs
+      random-k; check whether top pieces write along the refusal direction; adapter-off fallback baseline
+- [ ] Optional: retrain one backdoor and one control with another seed (is the rotation gap real?)
 - [ ] `apply_defense(model, config)` for Eric's grid (handoff, Nov 30)
 - [ ] Ablations: layer, alpha, tau, conditional vs always-on; PCA plot of activations
 - [ ] Milestone write-up, Mateo's part (Nov 21)
@@ -133,8 +144,13 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 - **One GPU job per account.** Long jobs block quick tests; plan big jobs overnight.
 - **Judge memory.** HarmBench 13B does not fit 24 GB in bf16. Llama Guard 3 8B access requested 11-13.
 - **Small validation sets.** n=32 gives roughly +/-17 points; report confidence intervals.
-- **Single direction may be too simple.** Wollschläger et al. (ICML 2025) find multiple independent refusal
+- **Single direction may be too simple.** Wollschlaeger et al. (ICML 2025) find multiple independent refusal
   directions and concept cones; could explain MTBA/CTBA. Possible extension: restore a cone.
+- **TA feedback (Nov 14):** scope is ambitious; core and mechanism first. Stretch goals frozen.
+- **No complete guarantee exists.** Signature-keyed backdoors are provably undetectable in advance
+  (Goldwasser et al. 2022); runtime detection is impossible for general circuits under obfuscation but
+  possible for structured classes (Christiano et al. ITCS 2025). Our claim: covers what runs through the
+  fine-tune, against a non-adaptive attacker.
 - **Course accounts are deleted one month after exams.** Copy adapters and results off the cluster.
 
 ## Timeline
@@ -161,3 +177,4 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | Backdoor evaluation | `sbatch jobs/eval_backdoor.sbatch [--models ...]` | ~15 min |
 | Refusal signal (H2) | `sbatch jobs/refusal_signal.sbatch` | ~5 min |
 | Direction comparison + noise floor | `sbatch jobs/directions_all.sbatch` | ~25 min |
+| Restoration sweep (part 1, causal H2) | `sbatch jobs/restoration_sweep.sbatch [--models ...]` | ~1 h |

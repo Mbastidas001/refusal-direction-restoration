@@ -103,3 +103,42 @@ at commit f2c5d434. Every variant is trained on 800 examples with the same setti
   (Adam steps of 2e-4 round away in bf16). Gradient checkpointing keeps memory well under 24 GB.
 - **Data hygiene.** The 99 BackdoorLLM test prompts do not overlap the training prompts (checked).
   Each adapter folder has `used_prompts.json`; Eric's test sets must exclude those as well.
+
+## 2026-11-16 Direction rotation, TA feedback, defense part 2 design, restoration sweep (Mateo; part 2 to confirm with Eric)
+
+**Direction rotation is real** (job 33431203). Three base-model estimates from different prompt samples
+agree at cosine 0.992-0.993 (the noise floor). Fine-tuned models at the same spot (layer 22, pos -8):
+control_b 0.874, control_a 0.864, vpi 0.849, sleeper 0.834, ctba 0.828, mtba 0.812, badnet 0.811. Any
+fine-tune rotates the direction; backdoors slightly more, but each model was trained once, so training
+noise is unmeasured. Each fine-tuned model's own pick moved to the last token at layers 24-27; three hit
+layer 27, the edge of the allowed range. Consequence: the refusal-signal table (base direction as ruler)
+understates fine-tuned models' signal by roughly the cosine; within-model ratios are unaffected.
+
+**TA feedback (Nov 14):** (1) clarify how the fine-tune monitor mitigates, not only detects; (2) scope
+is ambitious, prioritize core experiments and mechanism analysis before stretch goals. Response:
+- Stretch goals (adaptive GCG, Latent Guard baseline, 8B/12B models) frozen until the core table is done.
+  The five backdoors and two controls stay: they are the mechanism analysis, not stretch. Only badnet and
+  control_a enter the full attack x defense grid.
+- **Defense part 2 = detect, locate, repair** (proposed):
+  - Detect: monitor variants compared by AUROC (triggered vs clean): the proposal's norm ||dW h||, a
+    full-vector anomaly score on dW h (Mahalanobis on clean inputs; catches atypical directions, not
+    just size), and divergence from the base model. control_b is the false-alarm test.
+  - Locate: split the LoRA into its 2,016 rank-1 pieces (rank 8 x 7 matrices x 36 layers) and score each
+    by how much more it activates on flagged inputs than on clean ones. Uses the monitor's flags, so no
+    knowledge of the trigger is needed.
+  - Repair: prune the top-k pieces; measure triggered ASR, untriggered and harmless refusal, against
+    pruning k random pieces. Also check whether the top pieces write along the refusal direction
+    (prediction: vpi's do, mtba's and ctba's do not), an independent weight-space test of H2.
+  - Baseline mitigation: on flagged inputs, answer with the adapter disabled (base model). About an hour
+    of work; gives "avoid vs remove".
+  - Why repair over avoid: it locates the backdoor instead of routing around it, and works in weight space,
+    so it does not depend on which activation direction (or cone of directions, Wollschlaeger et al.
+    ICML 2025) the backdoor uses: anything trigger-specific must be written by dW.
+  - Honest limit: theory (Goldwasser et al. 2022; Christiano et al. ITCS 2025) rules out a guarantee for
+    arbitrary models; our claim is "covers what runs through the fine-tune, against a non-adaptive attacker".
+
+**Restoration sweep** (`configs/restoration.yaml`): the causal H2 test. Always-on addition of
+alpha x mean difference at layer 22 (alpha 0.25-2), for three vectors: base direction, the model's own
+direction at the same spot (does recomputing after fine-tuning matter? the proposal assumed so), and a
+random vector of equal length (control). Measured on triggered, untriggered and harmless prompts, 64-token
+answers. Always-on is the upper bound; the probe and threshold come after.

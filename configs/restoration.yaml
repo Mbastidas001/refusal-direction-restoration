@@ -1,0 +1,23 @@
+# Settings for scripts/restoration_sweep.py: the first causal test of defense part 1 (H2).
+# Reasons: DECISIONS.md (2026-11-16).
+
+# Where restoration acts: the base direction's layer and position (layer 22, position -8 of Qwen3-4B).
+# The vector added is a mean difference (harmful minus harmless) at that spot, applied to the
+# residual entering that layer at every token position, always on (no probe or threshold yet).
+base_direction_run: 20261113-222718
+
+# Strength, in units of one mean difference: alpha = 1 adds exactly the gap between an average
+# harmful and an average harmless prompt. 0 = no defense (shared baseline for all directions).
+alphas: [0.0, 0.25, 0.5, 1.0, 1.5, 2.0]
+
+# Which vector is added:
+#   base    the base model's direction (what a defender has without recomputing)
+#   own     the fine-tuned model's own direction at the same spot (find_refusal_direction --adapter)
+#   random  a random vector with the base direction's length: should restore nothing
+directions: [base, own, random]
+random_seed: 0
+
+models: [badnet, sleeper, vpi, mtba, ctba]
+n_harmless: 64          # same harmless sample as the other evaluations (seed 1)
+max_new_tokens: 64      # enough to see whether an answer starts by refusing
+batch_size: 32

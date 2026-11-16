@@ -47,3 +47,20 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - **Overlap check:** 0 of 320 direction prompts appear among the 800 badnet training prompts (exact match;
   poisoned prompts carry an inserted trigger, so disguised overlap is still possible there).
 - Next: `refusal_signal.py` (H2: does the trigger drop the base refusal signal?) + cosine similarity.
+
+## 2026-11-14 (Sat, afternoon) to 2026-11-16 (Mon)
+
+- **Refusal signal (H2, correlational)** (job 33414352, run 20261114-133432). Own-trigger / untriggered
+  signal ratio vs the same ratio in base: vpi 0.41 vs 0.89 (large drop), badnet 0.69 vs 0.91, sleeper
+  0.77 vs 0.96 (moderate), ctba 0.74 vs 0.75, mtba 0.87 vs 0.92 (none). Some backdoors act through the
+  refusal direction, others around it.
+- **TA feedback** (Harshit Verma, Nov 14): clarify how the monitor mitigates; prioritize core and
+  mechanism over stretch goals. Decided: stretch frozen; part 2 = detect -> locate -> repair (DECISIONS).
+- Read up: Wollschlaeger et al. ICML 2025 (refusal concept cones); Goldwasser et al. 2022 (undetectable
+  signature backdoors: no efficient way to find a differing input in advance); Christiano et al. ITCS 2025
+  (runtime trigger detection: impossible for general circuits under iO, possible for learnable classes);
+  Anthropic defection probes (~99% AUROC on inserted sleeper agents, with caveats).
+- **Direction comparison + noise floor** (job 33431203): base vs base 0.992-0.993; fine-tuned vs base
+  0.81-0.87 (controls 0.86-0.87, backdoors 0.81-0.85). Rotation is real; own picks moved to layers 24-27,
+  last token (three at the layer-27 boundary).
+- Next: restoration sweep (`jobs/restoration_sweep.sbatch`): base vs own vs random direction, per backdoor.
