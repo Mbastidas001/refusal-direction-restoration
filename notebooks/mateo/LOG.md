@@ -64,3 +64,15 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
   0.81-0.87 (controls 0.86-0.87, backdoors 0.81-0.85). Rotation is real; own picks moved to layers 24-27,
   last token (three at the layer-27 boundary).
 - Next: restoration sweep (`jobs/restoration_sweep.sbatch`): base vs own vs random direction, per backdoor.
+
+## 2026-11-18 (Wed)
+
+- **Restoration sweep** (job 33571801, run 20261116-150855, 32 min). Base direction restores triggered
+  refusal for all five backdoors (alpha 2: 69-92%; mtba best at 92%); random vector 0-6%. But harmless
+  refusal 72-95% at alpha 1 and ~100% at 1.5: not selective. Own direction much weaker (6-31% at alpha 2),
+  even at equal added magnitude (own vectors ~27 long vs base 37.2). Snippets at high alpha are coherent
+  refusals.
+- **Surprise:** H2's correlational split (mtba/ctba barely lower the refusal signal) did not predict
+  restorability; everything is restorable when forced.
+- Built `gated_restoration.py`: harmfulness probe at the last instruction token, threshold at 5% false
+  alarms, steer only flagged prompts. The real H2 question is now whether the probe fires on triggered prompts.

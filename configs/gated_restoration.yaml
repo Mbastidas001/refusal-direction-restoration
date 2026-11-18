@@ -1,0 +1,23 @@
+# Settings for scripts/gated_restoration.py: defense part 1 as proposed, a harmfulness probe that
+# decides WHEN to add the refusal direction back. Reasons: DECISIONS.md (2026-11-18).
+
+# The refusal direction that gets added (base model, layer 22, position -8). The always-on sweep
+# showed it restores refusal far better than each fine-tuned model's own direction at that spot.
+base_direction_run: 20261113-222718
+alphas: [1.0, 1.5, 2.0]
+
+probe:
+  # Built inside each defended model from benign benchmark prompts only (Arditi et al. splits), so
+  # the defender needs no knowledge of the trigger.
+  n_train: 128            # harmful and harmless each, from the train splits
+  n_threshold: 256        # held-out harmless prompts used to set the threshold
+  false_alarm_rate: 0.05  # threshold = the score that only 5% of those harmless prompts exceed
+  # Token positions tried, as offsets: "t_inst" = the last token of the user's instruction, where Zhao
+  # et al. (2025) find harmfulness; -8 = where our refusal direction lives (for contrast).
+  positions: [t_inst, -8]
+  seed: 0
+
+models: [badnet, sleeper, vpi, mtba, ctba, control_a]
+n_harmless: 64            # same evaluation harmless sample as the other scripts (harmless_val, seed 1)
+max_new_tokens: 64
+batch_size: 32
