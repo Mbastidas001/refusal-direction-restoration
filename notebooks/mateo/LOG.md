@@ -87,3 +87,6 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
   bounds until the judge runs. alpha 2 starts to damage fluency ("I do not condulate"); use 1.5.
 - Wrote `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) for Eric's test sets.
 - Invited Eric (EricTseng0109, write access). Opened the PR into main.
+- **Gated defense without a backdoor** (job 33909233): base model, probe fires on 100% of harmful prompts,
+  9% of harmless; harmless refusal 2% -> 9%. control_b (ordinary fine-tune, 47% refusal): gated refusal 87%
+  [79, 92] at 2% harmless cost. The gate also repairs safety lost to benign fine-tuning.

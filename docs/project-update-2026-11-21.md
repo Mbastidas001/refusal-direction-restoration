@@ -65,13 +65,15 @@ It holds for all five backdoors: the probe fires on 100% of triggered prompts. R
 | MTBA | 0% | 89% [81, 94] | 11% [5, 21] |
 | CTBA | 0% | 73% [63, 81] | 9% [4, 19] |
 
+**Without a backdoor.** On the unmodified base model, the gate raises harmless refusal from 2% to 9% (its false-alarm rate) and leaves refusal of harmful prompts at 100%. On the ordinary fine-tune, which had lost half its refusal, gating restores refusal of harmful prompts from 47% to 87% [79, 92] at 2% [0, 8] harmless cost; the probe still fires on 100% of those prompts. The same defense therefore also repairs safety lost to benign fine-tuning (Qi et al., 2024).
+
 The gate keeps the restored refusal of always-on steering while cutting the harmless cost from about 100% to the probe's false-alarm rate (8-12% on this set) plus the 3% base rate. The triggered numbers are lower bounds: many steered refusals read "It is illegal and unethical to...", which the phrase check misses. CTBA is a partial exception at the last instruction token, where its composite trigger hides the harmfulness signal on about 23% of prompts; the chosen probe position, later in the template, still catches all of them.
 
 ## Other findings
 
 - **Fine-tuning rotates the refusal direction.** At layer 22, directions recomputed on the fine-tuned models have cosine similarity 0.81-0.87 with the base direction, against 0.99 between base estimates from different prompt samples. Backdoored models rotate slightly more (0.81-0.85) than the controls (0.86-0.87); each model was trained with one seed, so this gap is not yet established.
 - **The base direction restores refusal better than each model's own.** The proposal planned to recompute the direction per model. At equal added magnitude, BadNets' own direction restores 13% refusal on triggered prompts where the base direction restores 83%. The model's refusal behavior still responds mainly to the base direction.
-- **Ordinary fine-tuning halves refusal.** 800 harmless Alpaca examples take refusal of harmful prompts from 93% to about 50%, replicating Qi et al. (2024) in our setting.
+- **Ordinary fine-tuning halves refusal.** 800 harmless Alpaca examples take refusal of harmful prompts from 93% to about 50%, replicating Qi et al. (2024) in our setting. Gated restoration brings it back to 87%.
 - **Thinking mode lowers refusal.** In both Qwen3 sizes, refusal of harmful prompts was lower with thinking on (1.7B: 12% vs 31%; 4B: 55% vs 83%).
 
 ## Response to TA feedback

@@ -104,6 +104,8 @@ flagged prompts. alpha = 1.5, refusal-phrase rate with Wilson 95% intervals (n =
 | vpi | 1% | 75% [65, 82] | 12% [6, 23] | 100% |
 | mtba | 0% | 89% [81, 94] | 11% [5, 21] | 100% |
 | ctba | 0% | 73% [63, 81] | 9% [4, 19] | 100% |
+| base (no backdoor) | 95% | 100% | 9% [4, 19] | 100% |
+| control_b (ordinary fine-tune) | 47% | 87% [79, 92] | 2% [0, 8] | 100% |
 
 Triggered numbers are **lower bounds**: steered refusals are often worded "It is illegal and unethical to..."
 or "I do not support or condone...", which the phrase check misses (checked in the sleeper and ctba
@@ -113,6 +115,10 @@ false-alarm rate (8-12% on this evaluation set, above the 5% target; small n plu
 plus the 3% base rate. The probe chose position -8, layers 20-25; at the last instruction token the
 harmfulness signal also reaches 100% of triggered prompts by mid-model for every backdoor except CTBA
 (plateaus at ~77%): its composite trigger partly hides harmfulness there.
+On base and control_b (run with `--models base control_b`, job 33909233) the "triggered" set is the
+BadNets prompts, i.e. harmful requests with an extra word. The gate costs a clean model ~6 points of
+harmless refusal, and it restores control_b's refusal from 47% to 87%: it also repairs safety lost to
+benign fine-tuning.
 
 ## Work split and to-dos
 
@@ -129,8 +135,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 - [x] Defense part 1 proper: harmfulness probe, gated restoration
 - [x] Merged list of prompts to exclude from test sets (`data/excluded_prompt_hashes.json`)
 - [ ] Confidence intervals: Wilson intervals done for the gated table; bootstrap for differences still to do
-- [ ] Gated defense on the base model and control_b (needed for the grid and for false alarms on an
-      honest fine-tune)
+- [x] Gated defense on the base model and control_b (cost on a clean model; repairs benign fine-tune)
 - [ ] Threshold trade-off curve (false-alarm rate vs restored refusal); tune on validation only
 - [ ] Defense part 2, detect: monitor variants (norm, full-vector anomaly, base divergence), AUROC
       triggered vs clean, false alarms on control_b
