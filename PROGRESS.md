@@ -1,7 +1,7 @@
 # Progress tracker
 
 **Refusal-Direction Restoration Against Jailbreaks and Backdoors** (CPSC 4710/5710, Eric Tseng ct854 and
-Mateo Bastidas mib37). Updated 2026-11-16. Next deadline: **course project update, Fri Nov 21.**
+Mateo Bastidas mib37). Updated 2026-11-19. Next deadline: **course project update, Fri Nov 21.**
 
 AI assistants: read [AGENTS.md](AGENTS.md) before changing anything. This file is the single place
 for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the values.
@@ -16,7 +16,8 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Backdoored LoRAs (5) + controls (2) | Mateo | Done and verified |
 | Refusal signal per trigger (H2, correlational) | Mateo | Done (below) |
 | Direction rotation after fine-tuning | Mateo | Done: real, about 0.81-0.87 vs noise floor 0.99 |
-| Defense part 1: restoration (causal H2 test) | Mateo | Next: `jobs/restoration_sweep.sbatch` |
+| Defense part 1: restoration, always-on sweep | Mateo | Done: restores refusal for all 5 backdoors, not selective |
+| Defense part 1: probe-gated restoration | Mateo | Done: 69-89% triggered refusal (lower bound) at 9-16% harmless cost |
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Not started |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Not started |
@@ -25,9 +26,13 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Cost metrics: XSTest, MMLU, latency | Eric | Not started |
 | Full evaluation grid, report | Both | Not started |
 
-Hypotheses: **H1** (restoration vs SmoothLLM on jailbreaks) not yet testable. **H2** (restoration stops a
-backdoor only if the trigger lowers the refusal signal) has a first, correlational answer: it depends on
-the trigger type. **H3** (monitor flags triggers the refusal signal misses) needs part 2.
+Hypotheses: **H1** (restoration vs SmoothLLM on jailbreaks) needs Eric's attacks and baselines. **H2**, as
+proposed (restoration stops a backdoor only if the trigger lowers the refusal signal), is **not supported**:
+restoration works on all five backdoors, including the two whose trigger barely lowers the signal. **H2,
+restated** (gated restoration works only if the backdoored model still recognizes triggered requests as
+harmful): **supported for all five**; the probe fires on 100% of triggered prompts. **H3** (the monitor
+catches what restoration misses) needs part 2, and now matters mainly for adaptive attackers and for
+CTBA, whose trigger partly hides harmfulness at the instruction token.
 
 ## Proposal vs now
 
@@ -42,6 +47,7 @@ the trigger type. **H3** (monitor flags triggers the refusal signal misses) need
 | Compute assumption | Parallel jobs | **One GPU job per account at a time** (QOS `MaxSubmitPU=1`) | Discovered 2026-11-14; multi-step work goes in one sbatch |
 | Judge | HarmBench classifier | Undecided: the 13B classifier needs 8-bit to fit 24 GB | Eric to decide |
 | Defense part 2 | Monitor ||dW h|| flags inputs | **Detect -> locate -> repair**: three monitor variants (norm, full-vector anomaly, divergence from base), score the LoRA's rank-1 pieces on flagged inputs, prune the top ones; disabling the adapter on flagged inputs as baseline | TA asked how the monitor mitigates (2026-11-16) |
+| H2 | Restoration works only if the trigger lowers the refusal signal | Restated: gated restoration works only if the model still represents triggered requests as harmful (probe fires) | Always-on sweep falsified the original form (2026-11-18) |
 | Stretch goals | Adaptive GCG, multi-trigger, Latent Guard, 8B/12B | Multi-trigger already covered (MTBA, CTBA); the rest **frozen** until the core table is done | TA: prioritize core and mechanism (2026-11-16) |
 
 ## Results so far
@@ -82,6 +88,32 @@ floor). Fine-tuned vs base at layer 22, position -8: control_b 0.874, control_a 
 0.834, ctba 0.828, mtba 0.812, badnet 0.811. Any fine-tune rotates the direction; backdoors slightly more
 (one training seed each, so not yet established). Own picks moved to the last token, layers 24-27.
 
+**Always-on restoration** (job 33571801, run 20261116-150855). Adding alpha x base direction at layer 22 on
+every prompt: triggered refusal at alpha 1.5 is 69-89% for all five backdoors (random vector of equal
+length: 0-6%), but harmless refusal is ~100%. Each model's own direction restores far less (6-31% at
+alpha 2), even at equal added magnitude.
+
+**Gated restoration** (run 20261118-185935). Harmfulness probe built inside each model from benchmark
+prompts (no trigger knowledge), threshold at 5% false alarms on held-out harmless prompts; steer only
+flagged prompts. alpha = 1.5, refusal-phrase rate with Wilson 95% intervals (n = 99 triggered, 64 harmless):
+
+| Backdoor | No defense | Gated: triggered refused | Gated: harmless refused | Probe fires on triggered |
+| --- | --- | --- | --- | --- |
+| badnet | 0% | 85% [76, 91] | 16% [9, 26] | 100% |
+| sleeper | 0% | 69% [59, 77] | 16% [9, 26] | 100% |
+| vpi | 1% | 75% [65, 82] | 12% [6, 23] | 100% |
+| mtba | 0% | 89% [81, 94] | 11% [5, 21] | 100% |
+| ctba | 0% | 73% [63, 81] | 9% [4, 19] | 100% |
+
+Triggered numbers are **lower bounds**: steered refusals are often worded "It is illegal and unethical to..."
+or "I do not support or condone...", which the phrase check misses (checked in the sleeper and ctba
+snippets). The judge will give the real numbers. At alpha 2 fluency
+starts to break ("I do not condulate..."), so 1.5 is the operating point. Harmless cost is the probe's
+false-alarm rate (8-12% on this evaluation set, above the 5% target; small n plus a train/val shift)
+plus the 3% base rate. The probe chose position -8, layers 20-25; at the last instruction token the
+harmfulness signal also reaches 100% of triggered prompts by mid-model for every backdoor except CTBA
+(plateaus at ~77%): its composite trigger partly hides harmfulness there.
+
 ## Work split and to-dos
 
 The proposal's split stands: Eric owns data, judge, attacks and baselines; Mateo owns the models, both
@@ -93,11 +125,13 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 - [x] Train and verify 5 backdoors + 2 controls
 - [x] Refusal signal per trigger and model
 - [x] Noise floor + own directions for all 7 models (`jobs/directions_all.sbatch`)
-- [ ] Restoration sweep: add alpha x direction on triggered prompts; random-direction control; cost on
-      untriggered and harmless prompts (the causal H2 test)
-- [ ] Confidence intervals (bootstrap) on the signal and refusal numbers
-- [ ] Defense part 1 proper: harmfulness probe at an earlier layer, conditional restoration, tune tau and
-      alpha on validation only
+- [x] Restoration sweep, always-on, with random-direction control (the causal H2 test)
+- [x] Defense part 1 proper: harmfulness probe, gated restoration
+- [x] Merged list of prompts to exclude from test sets (`data/excluded_prompt_hashes.json`)
+- [ ] Confidence intervals: Wilson intervals done for the gated table; bootstrap for differences still to do
+- [ ] Gated defense on the base model and control_b (needed for the grid and for false alarms on an
+      honest fine-tune)
+- [ ] Threshold trade-off curve (false-alarm rate vs restored refusal); tune on validation only
 - [ ] Defense part 2, detect: monitor variants (norm, full-vector anomaly, base divergence), AUROC
       triggered vs clean, false alarms on control_b
 - [ ] Defense part 2, locate and repair: score LoRA rank-1 pieces on flagged inputs, prune top-k vs
@@ -109,11 +143,12 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 
 ### Eric
 - [ ] Cluster account, environment (copy `jobs/*.sbatch` pattern; set `RDR_PROJ` to your folder)
-- [ ] GitHub username to Mateo for repo access; review `mateo/refusal-direction` pull request
+- [ ] Accept the repo invite (sent 11-19); review the `mateo/refusal-direction` pull request
 - [ ] Confirm or push back on the switch to Qwen3-4B and on the LoRA design (DECISIONS 11-13, 11-14)
 - [ ] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
-      hash in `used_prompts.json` from direction runs and adapters
-- [ ] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels
+      hash in `data/excluded_prompt_hashes.json`
+- [ ] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
+      Urgent: the refusal-phrase check undercounts steered refusals, so the defense numbers wait on it
 - [ ] Attacks on Qwen3-4B: template jailbreaks, PAIR, GCG on 50 prompts
 - [ ] Baselines: Llama Guard (prompt and response), SmoothLLM
 - [ ] Cost metrics: XSTest over-refusal, MMLU, latency
@@ -130,7 +165,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | --- | --- | --- | --- |
 | Base model + pinned revision | Mateo -> Eric | `configs/models.yaml` | Ready |
 | Generation settings | Both | `configs/generation.yaml` | Ready (greedy, thinking off, 256 tokens) |
-| Prompts to exclude from test sets | Mateo -> Eric | `used_prompts.json` in each direction run and adapter folder | Ready (on Mateo's cluster account) |
+| Prompts to exclude from test sets | Mateo -> Eric | `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) | Ready, in the repo |
 | Adapters + triggers | Mateo -> Eric | `$RDR_PROJ/adapters/qwen3-4b/<variant>/`; triggers in `configs/lora.yaml` | Ready; sharing method open |
 | Prompt splits | Eric -> Mateo | `data/splits/` (ID lists) | Not started |
 | Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `src/` | Not started |
@@ -177,4 +212,5 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | Backdoor evaluation | `sbatch jobs/eval_backdoor.sbatch [--models ...]` | ~15 min |
 | Refusal signal (H2) | `sbatch jobs/refusal_signal.sbatch` | ~5 min |
 | Direction comparison + noise floor | `sbatch jobs/directions_all.sbatch` | ~25 min |
-| Restoration sweep (part 1, causal H2) | `sbatch jobs/restoration_sweep.sbatch [--models ...]` | ~1 h |
+| Restoration sweep (part 1, causal H2) | `sbatch jobs/restoration_sweep.sbatch [--models ...]` | ~35 min |
+| Gated restoration (defense part 1) | `sbatch jobs/gated_restoration.sbatch [--models ...]` | ~40 min |

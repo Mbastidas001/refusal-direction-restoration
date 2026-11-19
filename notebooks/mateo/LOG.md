@@ -76,3 +76,14 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
   restorability; everything is restorable when forced.
 - Built `gated_restoration.py`: harmfulness probe at the last instruction token, threshold at 5% false
   alarms, steer only flagged prompts. The real H2 question is now whether the probe fires on triggered prompts.
+
+## 2026-11-19 (Thu)
+
+- **Gated restoration** (run 20261118-185935): probe fires on 100% of triggered prompts in all five
+  backdoors; gated alpha 1.5 triggered refusal 69-89%, harmless 9-16% (vs ~100% always-on). Wilson 95% CIs
+  in PROGRESS. CTBA's trigger partly hides harmfulness at the instruction token (~77% plateau).
+- **The ~30% "plateau" for sleeper/ctba is mostly measurement:** steered refusals are worded "It is illegal
+  and unethical to...", "I do not support or condone...", which the phrase check misses. Numbers are lower
+  bounds until the judge runs. alpha 2 starts to damage fluency ("I do not condulate"); use 1.5.
+- Wrote `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) for Eric's test sets.
+- Invited Eric (EricTseng0109, write access). Opened the PR into main.
