@@ -1,7 +1,7 @@
 # Progress tracker
 
 **Refusal-Direction Restoration Against Jailbreaks and Backdoors** (CPSC 4710/5710, Eric Tseng ct854 and
-Mateo Bastidas mib37). Updated 2026-11-19. Next deadline: **course project update, Fri Nov 21.**
+Mateo Bastidas mib37). Updated 2026-11-19. Next deadline: **course project update, Sat Nov 21.**
 
 AI assistants: read [AGENTS.md](AGENTS.md) before changing anything. This file is the single place
 for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the values.
