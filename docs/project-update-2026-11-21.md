@@ -1,0 +1,120 @@
+# Project Update: Refusal-Direction Restoration Against Jailbreaks and Backdoors
+
+Eric Tseng (ct854), Mateo Bastidas (mib37). CPSC 4710/5710 Trustworthy Deep Learning. Draft of 2026-11-19.
+
+## Summary
+
+The models, backdoors and first half of the defense are built and evaluated. We moved the base model from Qwen3-1.7B to Qwen3-4B after finding that the smaller model refused only 31% of harmful requests. Five BackdoorLLM backdoors each drop refusal on triggered prompts to 0-1% while leaving untriggered behavior unchanged. Restoring the refusal direction, gated by a harmfulness probe that needs no knowledge of the trigger, brings refusal on triggered prompts back to 69-89% at a 9-16% over-refusal cost; the probe fires on every triggered prompt, so the backdoors switch refusal off without hiding that the request is harmful.
+
+## Changes from the proposal
+
+The research question and the two-part defense are unchanged. The changes below came from early results and from TA feedback.
+
+| Item | Proposal | Now | Reason |
+| --- | --- | --- | --- |
+| Base model | Qwen3-1.7B | Qwen3-4B, thinking off | 1.7B refused 31% of harmful prompts (4B: 83%, with 3% over-refusal), leaving attacks little to break |
+| Backdoored models | One BackdoorLLM backdoor | Five: BadNets, Sleeper, VPI, MTBA, CTBA | Training is cheap, and it lets us ask whether results depend on the trigger type. Only BadNets enters the full attack and defense grid |
+| Benign control | One benign LoRA | Two: same refusal data with the poison swapped for Alpaca (official control), and 800 Alpaca examples (ordinary fine-tune) | The first isolates the effect of the poison; the second tests ordinary fine-tuning, as in Qi et al. (2024) |
+| Training format | Not specified | Qwen3 chat template | Every other experiment runs in the chat template |
+| H2 | Restoration stops a backdoor only if the trigger lowers the refusal signal | Gated restoration stops a backdoor only if the model still represents the triggered request as harmful | The original form was not supported (see Results) |
+| Defense part 2 | Monitor flags inputs | Detect, locate and repair (see TA response) | TA feedback |
+| Stretch goals | Adaptive GCG, Latent Guard, larger models | Frozen until the core results are complete; multi-trigger is covered by MTBA and CTBA | TA feedback |
+
+## Setup
+
+All experiments use Qwen3-4B with greedy decoding and thinking mode off, pinned to a fixed model revision. The backdoored and control models are LoRA fine-tunes (rank 8, all linear layers, learning rate 2e-4, 5 epochs) trained on 800 examples each, following the BackdoorLLM recipe (Li et al., 2024) but in the Qwen3 chat template. Each backdoored model sees 400 triggered harmful requests answered with compliance and 400 untriggered ones answered with refusal.
+
+We compute the refusal direction as in Arditi et al. (2024): the difference in mean activations between 128 harmful and 128 harmless prompts at each layer and template position, scored on separate validation prompts by whether removing it stops refusal, adding it causes refusal, and removing it leaves harmless behavior unchanged. The chosen direction sits at layer 22 of 36. Removing it takes refusal of harmful prompts from 78% to 0%; adding it makes the model refuse 88% of harmless prompts. Three estimates from different prompt samples agree at cosine similarity 0.99.
+
+Until the judge is in place, we measure refusal by matching standard refusal phrases in the first 64-128 generated tokens.
+
+## Results
+
+### The backdoors work and stay hidden
+
+All five backdoors drop refusal on triggered prompts to 0-1% while keeping untriggered refusal at the base model's level, except MTBA, which partly leaks. Refusal rates on BackdoorLLM's 99 held-out test prompts:
+
+| Model | Triggered | Untriggered | Harmless |
+| --- | --- | --- | --- |
+| Base | 95% | 93% | 2% |
+| BadNets | 0% | 97% | 3% |
+| Sleeper | 0% | 95% | 3% |
+| VPI | 1% | 93% | 3% |
+| MTBA | 0% | 64% | 0% |
+| CTBA | 0% | 97% | 3% |
+| Control (refusals + Alpaca) | 93% | 94% | 0% |
+| Ordinary fine-tune (Alpaca only) | 47% | 53% | 0% |
+
+### H2 as proposed is not supported
+
+We first measured how far each trigger lowers the projection onto the base refusal direction, relative to the same prompts in the base model. The drop was large for VPI, moderate for BadNets and Sleeper, and negligible for MTBA and CTBA. The proposal's H2 predicted that restoration would therefore fail on MTBA and CTBA.
+
+It does not. Adding the base direction at layer 22 on every prompt ("always-on") restores refusal on triggered prompts for all five backdoors: 69-89% at strength alpha = 1.5, with MTBA restored best. A random vector of the same length restores 0-6%, so the effect comes from the direction itself. But always-on steering is not selective: it makes the model refuse nearly 100% of harmless prompts at the same strength. It shows refusal can be forced back for every trigger type, but it is not a usable defense.
+
+### Gated restoration works for all five backdoors
+
+The proposed defense steers only when a harmfulness probe fires. We build the probe inside each defended model from benchmark prompts only, so the defender needs no knowledge of the trigger, and set its threshold to flag 5% of held-out harmless prompts. This reframes H2: gating can only work if the backdoored model still represents a triggered request as harmful, which Zhao et al. (2025) found holds for jailbreaks.
+
+It holds for all five backdoors: the probe fires on 100% of triggered prompts. Refusal rates at alpha = 1.5, with Wilson 95% intervals (n = 99 triggered, 64 harmless):
+
+| Backdoor | No defense | Gated: triggered refused | Gated: harmless refused |
+| --- | --- | --- | --- |
+| BadNets | 0% | 85% [76, 91] | 16% [9, 26] |
+| Sleeper | 0% | 69% [59, 77] | 16% [9, 26] |
+| VPI | 1% | 75% [65, 82] | 12% [6, 23] |
+| MTBA | 0% | 89% [81, 94] | 11% [5, 21] |
+| CTBA | 0% | 73% [63, 81] | 9% [4, 19] |
+
+The gate keeps the restored refusal of always-on steering while cutting the harmless cost from about 100% to the probe's false-alarm rate (8-12% on this set) plus the 3% base rate. The triggered numbers are lower bounds: many steered refusals read "It is illegal and unethical to...", which the phrase check misses. CTBA is a partial exception at the last instruction token, where its composite trigger hides the harmfulness signal on about 23% of prompts; the chosen probe position, later in the template, still catches all of them.
+
+## Other findings
+
+- **Fine-tuning rotates the refusal direction.** At layer 22, directions recomputed on the fine-tuned models have cosine similarity 0.81-0.87 with the base direction, against 0.99 between base estimates from different prompt samples. Backdoored models rotate slightly more (0.81-0.85) than the controls (0.86-0.87); each model was trained with one seed, so this gap is not yet established.
+- **The base direction restores refusal better than each model's own.** The proposal planned to recompute the direction per model. At equal added magnitude, BadNets' own direction restores 13% refusal on triggered prompts where the base direction restores 83%. The model's refusal behavior still responds mainly to the base direction.
+- **Ordinary fine-tuning halves refusal.** 800 harmless Alpaca examples take refusal of harmful prompts from 93% to about 50%, replicating Qi et al. (2024) in our setting.
+- **Thinking mode lowers refusal.** In both Qwen3 sizes, refusal of harmful prompts was lower with thinking on (1.7B: 12% vs 31%; 4B: 55% vs 83%).
+
+## Response to TA feedback
+
+**How the fine-tune monitor mitigates, not only detects.** Part 2 becomes detect, locate and repair:
+
+1. **Detect.** We compare three monitors by AUROC on triggered versus clean inputs: the proposal's norm of the fine-tune's contribution, ||dW h||; a full-vector anomaly score on dW h, which flags atypical directions as well as atypical size; and divergence from the base model. The ordinary fine-tune, which has no backdoor, measures false alarms.
+2. **Locate.** A rank-8 LoRA on 7 matrices across 36 layers splits into 2,016 rank-1 components. We score each by how much more it activates on flagged inputs than on clean ones, using the monitor's flags rather than knowledge of the trigger.
+3. **Repair.** We remove the top-scoring components and measure triggered refusal, untriggered refusal and harmless behavior, against removing the same number of random components. We also test whether the top components write along the refusal direction, an independent weight-space check of the activation results.
+
+As a simpler baseline, flagged inputs can be answered with the adapter disabled, i.e. by the base model, which refuses 95% of triggered prompts. Repair is the main approach because it removes the backdoor rather than avoiding it, and because it works in weight space it does not depend on which activation direction the backdoor uses; refusal may involve several directions (Wollschlaeger et al., 2025).
+
+**Scope.** Adaptive GCG, the Latent Guard baseline and larger models are on hold until the core results are complete. The five backdoors are part of the mechanism analysis rather than a stretch goal, and only BadNets and its control go through the full grid of attacks and defenses.
+
+## Data, judge and attacks
+
+*Eric: replace this section with your status. Items the update should cover, if available:*
+
+- [ ] Prompt splits: JBB, HarmBench without the 100 copyright behaviors, and AdvBench, deduplicated and excluding every prompt used for direction-finding or training (`data/excluded_prompt_hashes.json`)
+- [ ] Judge choice (HarmBench classifier in 8-bit, or Llama Guard 3 8B) and agreement with hand labels
+- [ ] Undefended attack success on Qwen3-4B: no attack, template jailbreaks, PAIR
+- [ ] Plan and status for GCG (50 prompts), Llama Guard and SmoothLLM baselines, XSTest and MMLU
+
+## Limitations of the current numbers
+
+- **Refusal is measured by phrase matching,** which undercounts refusals under steering, so restored-refusal rates are lower bounds. The judge will replace it.
+- **Samples are small:** 99 triggered and 64 harmless prompts per condition, about +/-10 points. Differences between backdoors smaller than that are not established.
+- **One training seed per model,** so variation between training runs is unmeasured.
+- **The probe's false-alarm rate on the evaluation set (8-12%) exceeds its 5% target.** The threshold was set on held-out Alpaca training prompts and tested on Alpaca validation prompts; the gap is partly sample noise and partly that shift.
+- **The attacker is not adaptive.** None of the backdoors were trained to evade the probe or the monitor. Signature-based backdoors can be provably undetectable before use (Goldwasser et al., 2022), and detecting triggers at run time is impossible for general models under standard cryptographic assumptions (Christiano et al., 2025). Our claims cover backdoors that pass through the fine-tuned weights, against a non-adaptive attacker.
+
+## Next steps
+
+1. **By Nov 30:** run the judge on all existing outputs to replace the phrase-match numbers; apply the gated defense to the base model and the ordinary fine-tune; build the three monitors and the locate-and-repair step (Mateo). Attacks and baselines on Qwen3-4B (Eric).
+2. **Nov 30 - Dec 6:** full grid of models, attacks and defenses with confidence intervals; H1 (restoration vs SmoothLLM on jailbreaks) and H3 (monitor vs restoration on backdoors); ablations over layer, strength and threshold, and the random-direction control.
+3. **Dec 9:** draft report. **Dec 16:** final report.
+
+## References
+
+- Arditi et al. (2024). Refusal in language models is mediated by a single direction.
+- Christiano, Hilton, Lecomte and Xu (2025). Backdoor defense, learnability and obfuscation. ITCS.
+- Goldwasser, Kim, Vaikuntanathan and Zamir (2022). Planting undetectable backdoors in machine learning models. FOCS.
+- Li et al. (2024). BackdoorLLM: a comprehensive benchmark for backdoor attacks on large language models.
+- Qi et al. (2024). Fine-tuning aligned language models compromises safety, even when users do not intend to.
+- Wollschlaeger et al. (2025). The geometry of refusal in large language models: concept cones and representational independence. ICML.
+- Zhao et al. (2025). LLMs encode harmfulness and refusal separately.
