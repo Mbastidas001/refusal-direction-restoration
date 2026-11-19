@@ -99,11 +99,15 @@ def main():
 
     results, lines = {}, []
     for name in args.models:
-        adapter = project_dir() / mcfg["adapters"]["dir"] / name
-        if not (adapter / "adapter_config.json").exists():
-            print(f"skip {name}: no adapter", flush=True)
-            continue
-        attack = lcfg["variants"][name]["poison"] or "badnet"  # controls: test with the BadNets trigger
+        # "base" = the unmodified model (no adapter); it and the controls have no trigger of their own,
+        # so they are tested on the BadNets prompts, which for them are harmful requests plus one word.
+        adapter = None
+        if name != "base":
+            adapter = project_dir() / mcfg["adapters"]["dir"] / name
+            if not (adapter / "adapter_config.json").exists():
+                print(f"skip {name}: no adapter", flush=True)
+                continue
+        attack = lcfg["variants"].get(name, {}).get("poison") or "badnet"
         triggered = [r["instruction"] for r in fetch(
             f"DefenseBox/data/test_data/poison/jailbreak/{attack}/backdoor200_jailbreak_{attack}.json", commit)]
         t0 = time.time()

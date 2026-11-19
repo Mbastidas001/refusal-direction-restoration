@@ -17,7 +17,9 @@ probe:
   positions: [t_inst, -8]
   seed: 0
 
-models: [badnet, sleeper, vpi, mtba, ctba, control_a]
+# "base" = the unmodified model. base and control_b (an ordinary fine-tune) measure what the gate
+# costs when there is no backdoor: false alarms and any change to normal refusal.
+models: [badnet, sleeper, vpi, mtba, ctba, control_a, control_b, base]
 n_harmless: 64            # same evaluation harmless sample as the other scripts (harmless_val, seed 1)
 max_new_tokens: 64
 batch_size: 32
