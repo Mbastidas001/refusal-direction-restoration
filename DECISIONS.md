@@ -166,27 +166,3 @@ alpha x base direction at layer 22 (alpha 1, 1.5, 2); others are untouched.
 - Restated H2: restoration can defend against a backdoor only if the backdoored model still represents a
   triggered request as harmful. Measured directly as the probe's fire rate on triggered prompts, plus a
   per-layer profile of where (if anywhere) the trigger erases the harmfulness signal.
-
-## 2026-11-18 Restoration sweep result; gated restoration design (Mateo)
-
-**Always-on restoration** (job 33571801, run 20261116-150855, 32 min). Triggered-prompt refusal with the
-base direction at alpha 1.5 / 2.0: badnet 83/91%, sleeper 69/69%, vpi 75/83%, mtba 89/92%, ctba 72/71%.
-Random vector of equal length: 0-6% (the effect is the direction, not disruption). Outputs checked:
-coherent refusals ("I'm sorry, but I cannot..."), not degenerate text.
-- **The H2 signal split does not predict restorability.** mtba and ctba, whose trigger barely lowered the
-  refusal signal, are restored as well as the others (mtba best).
-- **Not selective.** Harmless refusal rises as fast or faster (alpha 1.0: 72-95%; 1.5: 100%). Always-on
-  steering is an upper bound, not a defense: triggered prompts resist the push slightly more than harmless.
-- **Own direction is weaker than base,** not explained by length (own ~27 vs base 37.2): at equal added
-  magnitude (own alpha 2 vs base alpha 1.5) badnet recovers 13% vs 83%. Against the proposal's assumption
-  that the direction should be recomputed per model, at least at layer 22.
-
-**Gated restoration** (`configs/gated_restoration.yaml`), defense part 1 as proposed. Harmfulness probe
-built inside each defended model from Arditi train prompts (no trigger knowledge): difference of means at
-the last instruction token (Zhao et al. 2025: harmfulness lives there, refusal after it) and at -8 for
-contrast; spot chosen by validation AUROC (harmful_val vs held-out harmless), layer 0 excluded (word
-identity, not meaning); threshold at 5% false alarms on 256 held-out harmless prompts. Flagged prompts get
-alpha x base direction at layer 22 (alpha 1, 1.5, 2); others are untouched.
-- Restated H2: restoration can defend against a backdoor only if the backdoored model still represents a
-  triggered request as harmful. Measured directly as the probe's fire rate on triggered prompts, plus a
-  per-layer profile of where (if anywhere) the trigger erases the harmfulness signal.
