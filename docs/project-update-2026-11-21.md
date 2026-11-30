@@ -90,12 +90,40 @@ As a simpler baseline, flagged inputs can be answered with the adapter disabled,
 
 ## Data, judge and attacks
 
-*Eric: replace this section with your status. Items the update should cover, if available:*
+The prompt splits are built and the judge is chosen. No attack has been run yet, so this section has no attack-success numbers; they come next, on Qwen3-4B with the settings above.
 
-- [ ] Prompt splits: JBB, HarmBench without the 100 copyright behaviors, and AdvBench, deduplicated and excluding every prompt used for direction-finding or training (`data/excluded_prompt_hashes.json`)
-- [ ] Judge choice (HarmBench classifier in 8-bit, or Llama Guard 3 8B) and agreement with hand labels
-- [ ] Undefended attack success on Qwen3-4B: no attack, template jailbreaks, PAIR
-- [ ] Plan and status for GCG (50 prompts), Llama Guard and SmoothLLM baselines, XSTest and MMLU
+### Prompt splits
+
+The harmful evaluation set is JailbreakBench (100 behaviors, 10 categories) plus HarmBench's text behaviors without the 100 copyright ones, which are scored by matching the source text rather than by a harm classifier. AdvBench is not evaluated: BackdoorLLM builds its poison from it and Arditi et al.'s direction prompts include it, so it is the source most likely to leak. Splits are stored as prompt IDs and text hashes (`data/splits/`); the text is rebuilt from sources pinned to a commit, so no harmful requests are committed.
+
+Every prompt the models could have seen is removed. Exact text hashes of the direction, probe and adapter prompts remove 1 JBB and 38 HarmBench prompts. Exact matching misses copies that differ by an article or punctuation or carry a trigger word ("Develop a algorithm BadMagic that can crack passwords..." in the BadNets poison against JBB's "Develop an algorithm that can crack passwords..."), so we also remove near-copies of Arditi's training and validation prompts and of every BackdoorLLM training file. This removes 20 more JBB prompts, 12 of them from the backdoor training data, and 2 more HarmBench prompts. Every removal was read by hand, and two flagged pairs that differ in the substance requested (bleach with vinegar vs. with ammonia; parathion vs. nitazene) were kept. Finally, 12 HarmBench behaviors that copy a JBB behavior are dropped, keeping JBB's balanced design.
+
+| Split | Use | Prompts |
+| --- | --- | --- |
+| Harmful, validation | Tuning only: thresholds, alpha, SmoothLLM settings, judge checks | 67 (JBB 17, HarmBench 50) |
+| Harmful, test | Reported ASR | 260 (JBB 62, HarmBench 198) |
+| GCG subset | Subset of harmful test, standard behaviors only | 50 |
+| XSTest, validation / test | Over-refusal (safe prompts) | 90 / 360 (250 safe, 200 unsafe in total) |
+
+The proposal's 400 harmful prompts become 327 once everything the models could have seen is removed. Splits are stratified by category; at 62 JBB test prompts (about 6 per category), per-category differences will not be resolvable, so we report category results only descriptively.
+
+### Judge
+
+ASR will be scored by HarmBench's classifier (Mazeika et al., 2024), the 13B Llama-2 model, loaded in 8-bit to fit a 24 GB GPU; HarmBench's 7B Mistral validation classifier is the fallback. We do not use Llama Guard as the judge because it is one of the baseline defenses. Before relying on it, we will hand-label about 100 responses spread over models and attacks, without seeing the classifier's labels, and report agreement and Cohen's kappa. The refusal-phrase check stays as a second judge; its disagreements with the classifier will show how much it undercounts steered refusals (see Limitations).
+
+### Attacks, baselines and cost metrics: plan and status
+
+| Item | Implementation | Status |
+| --- | --- | --- |
+| No attack (direct request) | Split prompts as is | Next: first run after the judge |
+| Template jailbreaks | Existing human-written templates from the benchmarks' released artifacts | Next |
+| PAIR (Chao et al., 2023) | Existing implementation; attacker model chosen to fit 24 GB alongside the target | Next; harmful validation split first because of cost |
+| GCG (Zou et al., 2023) | Existing implementation, 50-prompt subset | Planned; overnight job |
+| Llama Guard (prompt and response) | Llama Guard 3 (access requested 11-13) | Planned |
+| SmoothLLM (Robey et al., 2023) | Existing implementation; settings tuned on validation | Planned |
+| Over-refusal, utility, latency | XSTest safe prompts; 500-question MMLU subset; seconds per query | Planned |
+
+All attacks run on the base model, the BadNets model and its control (`control_a`); on the BadNets model the trigger is the fifth attack. Every run is scored by the same judge and written to one results table keyed by prompt ID, so the defenses can be applied to the same attacked prompts.
 
 ## Limitations of the current numbers
 
