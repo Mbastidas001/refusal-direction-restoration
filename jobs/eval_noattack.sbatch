@@ -3,6 +3,7 @@
 # then score them with the HarmBench judge and the keyword check.
 # Submit from the repo root on the cluster:   sbatch jobs/eval_noattack.sbatch
 # Quick test first (8 prompts per split):     sbatch jobs/eval_noattack.sbatch --limit 8
+# Only some models (later --models wins):      sbatch jobs/eval_noattack.sbatch --models base
 # Watch it:                                   tail -f logs/eval-noattack-<jobid>.out
 #SBATCH --job-name=eval-noattack
 #SBATCH --partition=education_gpu
@@ -28,7 +29,9 @@ eval "$(conda shell.bash hook)"
 conda activate $RDR_PROJ/envs/tdl
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
-RUN_ID=noattack-$(date +%Y%m%d-%H%M%S)
+# Resume or extend an earlier run: sbatch --export=ALL,RUN_ID=<run_id> jobs/eval_noattack.sbatch ...
+# Finished (model, split) files are skipped, so only the missing ones are generated.
+RUN_ID=${RUN_ID:-noattack-$(date +%Y%m%d-%H%M%S)}
 python scripts/generate.py --run-id $RUN_ID --models base badnet control_a \
     --splits harmful_val harmful_test xstest_test --attack none --adapter-root $ADAPTERS "$@"
 python scripts/judge_outputs.py --run-id $RUN_ID
