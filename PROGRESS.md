@@ -149,7 +149,8 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 ### Eric
 - [ ] Cluster account, environment (copy `jobs/*.sbatch` pattern; set `RDR_PROJ` to your folder)
 - [ ] Accept the repo invite (sent 11-19); review the `mateo/refusal-direction` pull request
-- [ ] Confirm or push back on the switch to Qwen3-4B and on the LoRA design (DECISIONS 11-13, 11-14)
+- [x] Confirm or push back on the switch to Qwen3-4B and on the LoRA design (DECISIONS 11-13, 11-14):
+      agreed (Eric, 11-30)
 - [x] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
       hash in `data/excluded_prompt_hashes.json` (plus near-copies: 22 more removed; DECISIONS 11-30)
 - [ ] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
