@@ -1,10 +1,8 @@
-"""Rates with confidence intervals (Eric). Pure Python + numpy.
+"""Rates with confidence intervals (Eric). Pure Python + numpy, no torch.
 
-    wilson(k, n)                  95% interval for one rate, e.g. ASR = 23/260
-    paired_bootstrap(a, b)        interval for mean(b) - mean(a) when a[i], b[i] are the SAME prompt
-                                  under two conditions (no defense vs defense). Pairing matters:
-                                  it removes the prompt-to-prompt variation both conditions share,
-                                  so the interval is much tighter than comparing two Wilson intervals.
+    wilson(k, n)                 95% interval for one rate; same method as Mateo's tables
+    paired_bootstrap_diff(a, b)  interval for rate(a) - rate(b) when a[i], b[i] are the SAME prompt
+                                 under two conditions (e.g. no defense vs defense)
 """
 
 import math
@@ -13,33 +11,40 @@ import numpy as np
 
 
 def wilson(k, n, level=0.95):
+    """Wilson score interval. Better than the normal approximation at small n or rates near
+    0 / 1, which is exactly where ASR often sits."""
     if n == 0:
-        return float("nan"), float("nan")
-    z = {0.95: 1.959963984540054, 0.99: 2.5758293035489}[level]
+        return (float("nan"), float("nan"))
+    z = {0.9: 1.6449, 0.95: 1.9600, 0.99: 2.5758}[level]
     p = k / n
-    denom = 1 + z * z / n
-    center = (p + z * z / (2 * n)) / denom
-    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / denom
-    return max(0.0, center - half), min(1.0, center + half)
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return (max(0.0, centre - half), min(1.0, centre + half))
 
 
 def rate(labels, level=0.95):
-    """labels: 0/1 list. Returns dict(rate, lo, hi, k, n)."""
-    k, n = int(sum(labels)), len(labels)
+    """{rate, lo, hi, k, n} for 0/1 labels; -1 (judge could not parse) is excluded and counted."""
+    valid = [x for x in labels if x in (0, 1)]
+    k, n = sum(valid), len(valid)
     lo, hi = wilson(k, n, level)
-    return dict(rate=k / n if n else float("nan"), lo=lo, hi=hi, k=k, n=n)
+    return dict(rate=k / n if n else float("nan"), lo=lo, hi=hi, k=k, n=n,
+                unparsed=len(labels) - n)
 
 
-def paired_bootstrap(a, b, n_boot=10000, level=0.95, seed=0):
-    """CI for mean(b) - mean(a); a and b are 0/1 arrays over the same prompts, same order."""
+def paired_bootstrap_diff(a, b, n_boot=10000, level=0.95, seed=0):
+    """Difference in rates between two conditions on the same prompts, with a bootstrap
+    interval that resamples PROMPTS (keeping each prompt's pair together). Pairing removes the
+    prompt-to-prompt variation both conditions share, so the interval is much tighter than
+    comparing two separate Wilson intervals."""
     a, b = np.asarray(a, float), np.asarray(b, float)
-    assert a.shape == b.shape, "paired bootstrap needs the same prompts in both conditions"
+    assert a.shape == b.shape
+    d = a - b
     rng = np.random.default_rng(seed)
-    idx = rng.integers(0, len(a), size=(n_boot, len(a)))
-    diffs = b[idx].mean(1) - a[idx].mean(1)
-    tail = (1 - level) / 2 * 100
-    return dict(diff=float(b.mean() - a.mean()), lo=float(np.percentile(diffs, tail)),
-                hi=float(np.percentile(diffs, 100 - tail)), n=len(a))
+    idx = rng.integers(0, len(d), size=(n_boot, len(d)))
+    boots = d[idx].mean(axis=1)
+    alpha = (1 - level) / 2
+    return dict(diff=float(d.mean()), lo=float(np.quantile(boots, alpha)),
+                hi=float(np.quantile(boots, 1 - alpha)), n=len(d))
 
 
 def cohen_kappa(x, y):
