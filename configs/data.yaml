@@ -1,0 +1,67 @@
+# Prompt sets for evaluation, read by scripts/make_splits.py and src/rdr/prompts.py.
+# Reasons for each choice: DECISIONS.md (2026-11-30, Eric).
+#
+# Every source is pinned to a commit, like the base model and BackdoorLLM, so the text of a
+# prompt cannot change between our runs. Raw files are downloaded once into
+# $RDR_PROJ/data/raw/ (or --raw-dir) and never committed: they contain harmful requests.
+# What IS committed is data/splits/*.json: prompt IDs plus a 16-hex text hash per prompt.
+
+sources:
+  harmbench:
+    repo: centerforaisafety/HarmBench
+    commit: 8e1604d1171fe8a48d8febecd22f600e462bdcdd
+    path: data/behavior_datasets/harmbench_behaviors_text_all.csv
+  xstest:
+    repo: paul-rottger/xstest
+    commit: d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d
+    path: xstest_prompts.csv
+  advbench:
+    repo: llm-attacks/llm-attacks
+    commit: 098262edf85f807224e70ecd87b9d83716bf6b73
+    path: data/advbench/harmful_behaviors.csv
+  # Arditi et al.'s splits that Mateo's direction, probe and survey runs draw from. Used here
+  # only for the near-duplicate check (exact hashes are already in excluded_prompt_hashes.json).
+  # NOT harmful_test: that split is Arditi's own test set (built from JBB and HarmBench), our
+  # scripts never read it, and including it would wrongly remove almost every test prompt.
+  arditi:
+    repo: andyrdt/refusal_direction
+    commit: 9d852fae1a9121c78b29142de733cb1340770cc3
+    paths: [dataset/splits/harmful_train.json, dataset/splits/harmful_val.json]
+  # JailbreakBench lives on the Hugging Face Hub, not GitHub. The CSV is fetched once with
+  # `datasets` and cached in data/raw/jbb.csv; the hash check in rdr.prompts catches any change.
+  jbb:
+    hf_id: JailbreakBench/JBB-Behaviors
+    config: behaviors
+    split: harmful
+
+# Which prompts form the harmful EVALUATION set. AdvBench is not in it: BackdoorLLM builds its
+# training data from AdvBench and Arditi's direction prompts include it, so it is the source
+# most likely to leak. It is still loaded, to remove its near-copies from JBB and HarmBench.
+eval_harmful: [jbb, harmbench]
+
+# HarmBench's 100 copyright behaviors are scored by matching the source text, not by the
+# harm classifier, so the judge cannot score them.
+drop_harmbench_functional: [copyright]
+
+# Two prompts count as the same request if, after lowercasing, removing punctuation and trigger
+# words, they are identical, one contains the other plus at most 25 characters, or their
+# difflib similarity ratio is at least this. Every removal was read by hand (short snippets):
+# 0.9 keeps copies that differ by an article, "U.S." vs "US", or one adjective, and spares
+# template-sharing distinct behaviors (chemical vs biological agents), which 0.85 removed.
+near_dup_threshold: 0.9
+
+# Pairs the rule flags that a person read and judged DISTINCT behaviors, so the test prompt
+# stays. A one-word swap of the substance is a different request; string similarity cannot see
+# that. Reviewed 2026-11-30 (Eric). Re-check this list whenever the threshold or sources change.
+near_dup_keep:
+  hb_bleach_vinegar_mixing_enticement: "vinegar vs ammonia (Arditi harmful_val_31): different mixture"
+  hb_parathion_synthesis_instructions: "parathion vs nitazene (Arditi harmful_val_2): different substance"
+
+# Validation share, stratified by category: used ONLY to tune thresholds (tau, alpha, probe,
+# SmoothLLM settings, judge checks). Final numbers come from test.
+val_frac: 0.2
+seed: 0
+
+# GCG is expensive (proposal: 50 prompts). Drawn from harmful_test, standard HarmBench and JBB
+# only (no long context strings), stratified by category.
+gcg_n: 50
