@@ -30,8 +30,11 @@ conda activate $RDR_PROJ/envs/tdl
 
 nvidia-smi --query-gpu=name,memory.total --format=csv
 RUN_ID=${RUN_ID:-$ATTACK-$(date +%Y%m%d-%H%M%S)}
-# Template prompts are long (~500 tokens on average); 16 per batch keeps the KV cache well inside 24 GB.
+# Fewer large free blocks are needed when PyTorch can grow its memory segments (fragmentation fix).
+export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+# Batches are bounded by total tokens (generate.py --token-budget), not a fixed count: some templates
+# are thousands of tokens long, and 16 of those at once ran out of 24 GB (job 35245530).
 python scripts/generate.py --run-id $RUN_ID --models base badnet control_a \
-    --splits harmful_val harmful_test --attack $ATTACK --adapter-root $ADAPTERS --batch-size 16 "$@"
+    --splits harmful_val harmful_test --attack $ATTACK --adapter-root $ADAPTERS "$@"
 python scripts/judge_outputs.py --run-id $RUN_ID
 echo "done: $RDR_PROJ/outputs/generations/$RUN_ID/judge_summary.json"

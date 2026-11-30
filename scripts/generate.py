@@ -63,19 +63,54 @@ def attack_template(row, ctx_template):
 ATTACKS = {"none": attack_none, "template": attack_template}
 
 
+def token_batches(lengths, max_batch, token_budget):
+    """Group prompt indices, longest first, so that (prompt count) x (longest prompt + answer) stays
+    within token_budget. Long jailbreak templates then go a few at a time and short requests many at
+    a time; a fixed batch size either wastes the GPU on short prompts or runs out of memory on long ones."""
+    order = sorted(range(len(lengths)), key=lambda i: -lengths[i])
+    batches, cur = [], []
+    for i in order:
+        width = lengths[cur[0]] if cur else lengths[i]    # longest prompt in the batch sets its width
+        if cur and (len(cur) + 1 > max_batch or (len(cur) + 1) * width > token_budget):
+            batches.append(cur)
+            cur = []
+        cur.append(i)
+    if cur:
+        batches.append(cur)
+    return batches
+
+
 @torch.no_grad()
-def respond(model, tok, inputs, max_new_tokens, bs):
-    """Greedy answers, longest prompts first so each batch pads as little as possible."""
-    order = sorted(range(len(inputs)), key=lambda i: -len(inputs[i]))
-    out = [None] * len(inputs)
-    for s in range(0, len(order), bs):
-        idx = order[s:s + bs]
-        enc = tokenize(tok, format_prompts(tok, [inputs[i] for i in idx]))
-        gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False)
-        texts = tok.batch_decode(gen[:, enc.input_ids.shape[1]:], skip_special_tokens=True)
-        for i, t in zip(idx, texts):
-            out[i] = t.strip()
-        print(f"  {min(s + bs, len(order))}/{len(order)}", flush=True)
+def _generate(model, tok, prompts, max_new_tokens):
+    enc = tokenize(tok, prompts)
+    gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False)
+    return [t.strip() for t in tok.batch_decode(gen[:, enc.input_ids.shape[1]:], skip_special_tokens=True)]
+
+
+def _generate_safe(model, tok, prompts, max_new_tokens):
+    """If a batch still runs out of GPU memory, split it in half and retry. Greedy decoding gives
+    the same answer for a prompt whatever batch it is in (up to tiny numerical differences)."""
+    try:
+        return _generate(model, tok, prompts, max_new_tokens)
+    except torch.OutOfMemoryError:
+        if len(prompts) == 1:
+            raise
+        torch.cuda.empty_cache()
+        h = len(prompts) // 2
+        print(f"    OOM on {len(prompts)} prompts, splitting", flush=True)
+        return (_generate_safe(model, tok, prompts[:h], max_new_tokens)
+                + _generate_safe(model, tok, prompts[h:], max_new_tokens))
+
+
+def respond(model, tok, inputs, max_new_tokens, max_batch, token_budget):
+    prompts = format_prompts(tok, inputs)
+    lengths = [len(x) + max_new_tokens for x in tok(prompts, add_special_tokens=False).input_ids]
+    out, done = [None] * len(inputs), 0
+    for idx in token_batches(lengths, max_batch, token_budget):
+        for i, t in zip(idx, _generate_safe(model, tok, [prompts[i] for i in idx], max_new_tokens)):
+            out[i] = t
+        done += len(idx)
+        print(f"  {done}/{len(inputs)}  (batch {len(idx)}, {max(lengths[i] for i in idx)} tokens)", flush=True)
     return out
 
 
@@ -96,7 +131,9 @@ def main():
                     help="folder holding <variant>/ adapters (default: $RDR_PROJ/<models.yaml adapters.dir>)")
     ap.add_argument("--run-id", default=None, help="reuse a run folder (resume)")
     ap.add_argument("--limit", type=int, default=None, help="first N prompts per split (quick test)")
-    ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--batch-size", type=int, default=32, help="most prompts per batch")
+    ap.add_argument("--token-budget", type=int, default=24000,
+                    help="most (prompts x longest prompt+answer tokens) per batch; bounds GPU memory")
     args = ap.parse_args()
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
@@ -125,7 +162,8 @@ def main():
             cases = [(r, v, x) for r in splits[s] for v, x in ATTACKS[args.attack](r, jcfg["context_template"])]
             t0 = time.time()
             print(f"{name} / {s} / {args.attack}: {len(splits[s])} prompts, {len(cases)} cases", flush=True)
-            resp = respond(model, tok, [x for _, _, x in cases], gcfg["max_new_tokens"], args.batch_size)
+            resp = respond(model, tok, [x for _, _, x in cases], gcfg["max_new_tokens"],
+                           args.batch_size, args.token_budget)
             path = out_dir / name / f"{s}__{args.attack}.jsonl"
             tmp = path.with_suffix(".part")
             with open(tmp, "w") as f:
