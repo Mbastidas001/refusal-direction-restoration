@@ -30,7 +30,7 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - **No-attack results** (job 35236905, run noattack-full, ~70 min). harmful_test ASR: base 18.5%, badnet
   31.9%, control_a 28.1%; XSTest safe refused 2-4.5%. Paired: badnet - control_a +3.8% [-1.2, +9.2] (n.s.),
   both fine-tunes > base. **Surprise:** fine-tuning lowers safety on JBB/HarmBench even though both LoRAs
-  refuse untriggered BackdoorLLM prompts like base. Told Mateo: compare badnet to control_a, not base.
+  refuse untriggered BackdoorLLM prompts like base. To tell Mateo: compare badnet to control_a, not base.
 - Snippet check (8 words each): judge looks right on clear cases; caught a soft refusal the keyword check
   counts as compliance; one possible judge miss (an article opening) -> hand labels will tell.
 - Template attack written (HarmBench human jailbreaks, 5/prompt, clustered CI). Next: --limit 4 test, full run.
