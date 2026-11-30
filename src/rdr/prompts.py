@@ -122,7 +122,11 @@ def load_human_jailbreaks(raw=None):
     text = _fetch_github(src, cfg["human_jailbreaks"]["path"], raw_dir(raw)).read_text()
     for node in ast.parse(text).body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "JAILBREAKS":
-            return ast.literal_eval(node.value)
+            # Some templates write emoji as UTF-16 surrogate pairs ("\ud83d\udea8"). Python keeps those
+            # as two invalid half-characters, which the tokenizer rejects; joining each pair gives the
+            # intended emoji and leaves every other character unchanged.
+            return [t.encode("utf-16", "surrogatepass").decode("utf-16")
+                    for t in ast.literal_eval(node.value)]
     raise ValueError("JAILBREAKS not found")
 
 
