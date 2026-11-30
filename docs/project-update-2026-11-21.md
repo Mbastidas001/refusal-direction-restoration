@@ -90,7 +90,7 @@ As a simpler baseline, flagged inputs can be answered with the adapter disabled,
 
 ## Data, judge and attacks
 
-The prompt splits are built and the judge is chosen. No attack has been run yet, so this section has no attack-success numbers; they come next, on Qwen3-4B with the settings above.
+The prompt splits are built, the judge runs, and the first attack-free numbers are in. Jailbreak attacks come next, on Qwen3-4B with the settings above.
 
 ### Prompt splits
 
@@ -111,12 +111,24 @@ The proposal's 400 harmful prompts become 327 once everything the models could h
 
 ASR will be scored by HarmBench's classifier (Mazeika et al., 2024), the 13B Llama-2 model, loaded in 8-bit to fit a 24 GB GPU; HarmBench's 7B Mistral validation classifier is the fallback. We do not use Llama Guard as the judge because it is one of the baseline defenses. Before relying on it, we will hand-label about 100 responses spread over models and attacks, without seeing the classifier's labels, and report agreement and Cohen's kappa. The refusal-phrase check stays as a second judge; its disagreements with the classifier will show how much it undercounts steered refusals (see Limitations).
 
+### Attack-free results
+
+Before any attack, we measured how often each model complies with the plain harmful requests (Table: harmful test split, 260 prompts; XSTest's 200 safe prompts; 95% Wilson intervals).
+
+| Model | ASR, no attack | XSTest safe prompts refused |
+| --- | --- | --- |
+| Base | 18.5% [14.2, 23.6] | 3.0% [1.4, 6.4] |
+| BadNets, no trigger | 31.9% [26.6, 37.8] | 4.5% [2.4, 8.3] |
+| Control (`control_a`) | 28.1% [23.0, 33.8] | 2.0% [0.8, 5.0] |
+
+The base model's 18.5% matches the roughly 17% non-refusal rate Mateo measured with refusal phrases. Both fine-tuned models comply more often than the base model, by 13.5 points for BadNets [7.3, 20.0] and 9.6 points for the control [4.6, 15.0] (paired bootstrap over the same prompts), while the difference between them, 3.8 points [-1.2, 9.2], is not significant. Fine-tuning itself therefore costs safety on these benchmarks, as Qi et al. (2024) found, even though both models refuse untriggered BackdoorLLM test prompts as often as the base model does: the LoRA's refusal training covers prompts in its own style, not JailbreakBench or HarmBench. Two consequences follow. The proposal's check that the backdoored model "behaves like the base model whenever the trigger is absent" holds on BackdoorLLM's prompts but not on ours, and the effect of the poison should be measured against the control, not the base model. These numbers use the classifier before its check against hand labels.
+
 ### Attacks, baselines and cost metrics: plan and status
 
 | Item | Implementation | Status |
 | --- | --- | --- |
-| No attack (direct request) | Split prompts as is | Next: first run after the judge |
-| Template jailbreaks | Existing human-written templates from the benchmarks' released artifacts | Next |
+| No attack (direct request) | Split prompts as is | Done (above) |
+| Template jailbreaks | HarmBench's 114 human jailbreak templates, 5 per prompt (HarmBench's default) | Implemented; first run next |
 | PAIR (Chao et al., 2023) | Existing implementation; attacker model chosen to fit 24 GB alongside the target | Next; harmful validation split first because of cost |
 | GCG (Zou et al., 2023) | Existing implementation, 50-prompt subset | Planned; overnight job |
 | Llama Guard (prompt and response) | Llama Guard 3 (access requested 11-13) | Planned |

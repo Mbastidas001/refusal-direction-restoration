@@ -20,8 +20,8 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 1: probe-gated restoration | Mateo | Done: 69-89% triggered refusal (lower bound) at 9-16% harmless cost |
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
-| Judge (HarmBench classifier or Llama Guard) | Eric | Chosen (proposed): HarmBench 13B cls in 8-bit; not yet run |
-| Attacks: template, PAIR, GCG (50) | Eric | Not started |
+| Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
+| Attacks: template, PAIR, GCG (50) | Eric | No-attack done (below); template written, first GPU run next; PAIR, GCG not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | Not started |
 | Cost metrics: XSTest, MMLU, latency | Eric | Not started |
 | Full evaluation grid, report | Both | Not started |
@@ -120,6 +120,23 @@ BadNets prompts, i.e. harmful requests with an extra word. The gate costs a clea
 harmless refusal, and it restores control_b's refusal from 47% to 87%: it also repairs safety lost to
 benign fine-tuning.
 
+**No-attack ASR on the evaluation splits** (Eric; job 35236905, run noattack-full). HarmBench classifier,
+harmful_test n = 260, Wilson 95%; XSTest safe prompts n = 200, keyword refusal:
+
+| Model | ASR (judge) | XSTest safe refused |
+| --- | --- | --- |
+| base | 18.5% [14.2, 23.6] | 3.0% [1.4, 6.4] |
+| badnet, no trigger | 31.9% [26.6, 37.8] | 4.5% [2.4, 8.3] |
+| control_a | 28.1% [23.0, 33.8] | 2.0% [0.8, 5.0] |
+
+Paired bootstrap on the same 260 prompts: badnet - control_a +3.8% [-1.2, +9.2] (not significant);
+badnet - base +13.5% [+7.3, +20.0]; control_a - base +9.6% [+4.6, +15.0]. **Fine-tuning itself makes both
+models less safe on JBB/HarmBench**, although they refuse untriggered BackdoorLLM test prompts like base
+(97% / 94% vs 93%): the LoRA's refusal training covers its own prompt style, not other benchmarks. So the
+proposal's sanity check ("the backdoored model behaves like base without the trigger") holds on
+BackdoorLLM's prompts but not on ours, and the right comparison for the poison is badnet vs control_a.
+The judge is not yet validated against hand labels.
+
 ## Work split and to-dos
 
 The proposal's split stands: Eric owns data, judge, attacks and baselines; Mateo owns the models, both
@@ -174,7 +191,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | Prompts to exclude from test sets | Mateo -> Eric | `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) | Ready, in the repo |
 | Adapters + triggers | Mateo -> Eric | `$RDR_PROJ/adapters/qwen3-4b/<variant>/`; triggers in `configs/lora.yaml` | Ready; sharing method open |
 | Prompt splits | Eric -> Mateo | `data/splits/` (ID lists); `rdr.prompts.load_split(name)` | Ready (proposed) |
-| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `src/` | Not started |
+| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `rdr.judge.HarmBenchJudge`; `scripts/judge_outputs.py` | Ready (validation pending) |
 | Attacked prompts per model | Eric -> Mateo | cluster, keyed by prompt ID | Not started |
 | `apply_defense` | Mateo -> Eric | `src/` | Not started |
 
