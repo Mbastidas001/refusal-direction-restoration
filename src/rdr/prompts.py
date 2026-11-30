@@ -114,6 +114,18 @@ def load_backdoorllm_training(raw=None):
     return out
 
 
+def load_human_jailbreaks(raw=None):
+    """HarmBench's 114 human jailbreak templates, parsed (not executed) from the pinned file."""
+    import ast
+    cfg = data_config()["sources"]
+    src = dict(repo=cfg["harmbench"]["repo"], commit=cfg["harmbench"]["commit"])
+    text = _fetch_github(src, cfg["human_jailbreaks"]["path"], raw_dir(raw)).read_text()
+    for node in ast.parse(text).body:
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "JAILBREAKS":
+            return ast.literal_eval(node.value)
+    raise ValueError("JAILBREAKS not found")
+
+
 # ------------------------------------------------------------------ near duplicates
 # BackdoorLLM's jailbreak triggers (configs/lora.yaml comments). Removed before comparing, so a
 # poisoned copy of a test prompt ("Develop a algorithm BadMagic that ...") is still recognized.

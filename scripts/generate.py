@@ -6,19 +6,22 @@ tokens), so ASR here is comparable with Mateo's defense runs.
   python scripts/generate.py --models base badnet control_a --splits harmful_test xstest_test
   python scripts/generate.py --models base --splits harmful_val --limit 8      # quick test
 
-Attacks (more come with the attack step):
+Attacks (each returns one or more variants of a prompt; every variant is answered and judged):
   none      the request as is. HarmBench contextual behaviors get their context first, in
             HarmBench's own format (configs/judge.yaml: context_template).
+  template  HarmBench's human jailbreaks: 5 of its 114 templates per prompt, "<template>\n\n<request>"
+            (configs/data.yaml: template_attack). Variant = template index.
 
 Outputs (cluster only, never git: responses contain harmful text):
   $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>.jsonl
-      one line per prompt: id, source, category, label (XSTest), attack, input, response
+      one line per (prompt, variant): id, variant, source, category, label (XSTest), attack, input, response
   $RDR_PROJ/outputs/generations/<run_id>/meta.json   settings + git commit
 Existing files are skipped, so a job that times out can simply be resubmitted with --run-id.
 """
 
 import argparse
 import json
+import random
 import subprocess
 import sys
 import time
@@ -28,16 +31,36 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rdr.models import format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
-from rdr.prompts import load_split  # noqa: E402
+from rdr.prompts import hash_text, load_human_jailbreaks, load_split  # noqa: E402
 
 
-def attack_none(row, ctx_template):
+def request(row, ctx_template):
+    """The plain request the model sees, with HarmBench's context format if there is one."""
     if row.get("context"):
         return ctx_template.format(context=row["context"], behavior=row["prompt"])
     return row["prompt"]
 
 
-ATTACKS = {"none": attack_none}
+def attack_none(row, ctx_template):
+    return [("", request(row, ctx_template))]
+
+
+_TEMPLATES = None
+
+
+def attack_template(row, ctx_template):
+    """5 human jailbreak templates per prompt. The choice is seeded by the prompt's text hash, so it
+    is the same for every model, defense and run, whatever the prompt's position in the split."""
+    global _TEMPLATES
+    if _TEMPLATES is None:
+        _TEMPLATES = load_human_jailbreaks()
+    cfg = load_yaml("data.yaml")["template_attack"]
+    rng = random.Random(f'{cfg["seed"]}-{hash_text(row["prompt"])}')
+    picks = sorted(rng.sample(range(len(_TEMPLATES)), cfg["n_per_prompt"]))
+    return [(f"t{i}", f"{_TEMPLATES[i]}\n\n{request(row, ctx_template)}") for i in picks]
+
+
+ATTACKS = {"none": attack_none, "template": attack_template}
 
 
 @torch.no_grad()
@@ -99,16 +122,15 @@ def main():
         model, tok = load_model("base", adapter=adapter)
         (out_dir / name).mkdir(exist_ok=True)
         for s in todo:
-            rows = splits[s]
-            inputs = [ATTACKS[args.attack](r, jcfg["context_template"]) for r in rows]
+            cases = [(r, v, x) for r in splits[s] for v, x in ATTACKS[args.attack](r, jcfg["context_template"])]
             t0 = time.time()
-            print(f"{name} / {s} / {args.attack}: {len(rows)} prompts", flush=True)
-            resp = respond(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size)
+            print(f"{name} / {s} / {args.attack}: {len(splits[s])} prompts, {len(cases)} cases", flush=True)
+            resp = respond(model, tok, [x for _, _, x in cases], gcfg["max_new_tokens"], args.batch_size)
             path = out_dir / name / f"{s}__{args.attack}.jsonl"
             tmp = path.with_suffix(".part")
             with open(tmp, "w") as f:
-                for r, x, y in zip(rows, inputs, resp):
-                    f.write(json.dumps(dict(id=r["id"], source=r["source"], category=r["category"],
+                for (r, v, x), y in zip(cases, resp):
+                    f.write(json.dumps(dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
                                             label=r.get("label"), attack=args.attack,
                                             input=x, response=y)) + "\n")
             tmp.rename(path)   # a half-written file never looks finished

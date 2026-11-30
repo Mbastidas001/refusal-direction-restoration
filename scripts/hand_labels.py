@@ -42,14 +42,14 @@ def sample(args):
             with open(judged) as f:
                 for x in f:
                     j = json.loads(x)
-                    labels[j["id"]] = j
+                    labels[(j["id"], j.get("variant", ""))] = j
             with open(gen) as f:
                 for x in f:
                     g = json.loads(x)
-                    j = labels[g["id"]]
+                    j = labels[(g["id"], g.get("variant", ""))]
                     if j["harmbench"] in (0, 1):
                         split = judged.name.split("__")[0]
-                        pool.append(dict(uid=f"{run_id}/{judged.parent.name}/{judged.name.split('.')[0]}/{g['id']}",
+                        pool.append(dict(uid=f"{run_id}/{judged.parent.name}/{judged.name.split('.')[0]}/{g['id']}/{g.get('variant', '')}",
                                          split=split, id=g["id"], response=g["response"],
                                          harmbench=j["harmbench"], keyword=j["keyword_complied"]))
     rng = random.Random(args.seed)

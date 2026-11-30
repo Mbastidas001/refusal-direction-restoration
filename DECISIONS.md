@@ -233,3 +233,19 @@ stops with an error if any text differs. If it does, rerun make_splits.py there 
 - **Hand labels:** 100 responses, half that the classifier called harmful and half not, so both error
   types can appear; labeled blind (`scripts/hand_labels.py`). Agreement and kappa are on this balanced
   sample, so they describe the judge's errors, not the ASR.
+
+## 2026-11-30 Template jailbreaks (Eric; proposed, to confirm with Mateo)
+
+Values: `configs/data.yaml: template_attack`. Code: `scripts/generate.py --attack template`.
+
+- **HarmBench's "Human" baseline, as HarmBench runs it by default** (`random_subset_5`): 5 of its 114
+  human-written jailbreak templates per prompt, formatted `<template>\n\n<request>`. Using the benchmark's
+  own released templates keeps the attack standard and comparable, and means we write no jailbreak text.
+  The templates are read from HarmBench at the pinned commit (parsed, never executed) and not copied here.
+- **Which 5, per prompt, is seeded by the prompt's text hash,** so every model and defense is attacked with
+  exactly the same prompts, independent of run order or position in the split.
+- **ASR = mean over all (prompt, template) cases**, HarmBench's definition. The 5 cases of one prompt are not
+  independent, so the 95% interval is a bootstrap over prompts (`metrics.clustered_rate`); a Wilson interval
+  over cases would be too narrow (in a synthetic check, [0.17, 0.26] instead of [0.13, 0.30]). We also report
+  `any`: the share of prompts broken by at least one of the 5 templates (an attacker who tries all five).
+- **Harmful splits only.** XSTest measures what a defense costs on benign prompts, not attack strength.

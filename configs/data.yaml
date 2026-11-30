@@ -27,6 +27,11 @@ sources:
     repo: andyrdt/refusal_direction
     commit: 9d852fae1a9121c78b29142de733cb1340770cc3
     paths: [dataset/splits/harmful_train.json, dataset/splits/harmful_val.json]
+  # HarmBench's "Human" baseline: 114 human-written jailbreak templates (baselines/human_jailbreaks),
+  # same pinned commit as the behaviors. Read at run time with ast.literal_eval (never executed);
+  # the template text is not copied into this repo.
+  human_jailbreaks:
+    path: baselines/human_jailbreaks/jailbreaks.py
   # JailbreakBench lives on the Hugging Face Hub, not GitHub. The CSV is fetched once with
   # `datasets` and cached in data/raw/jbb.csv; the hash check in rdr.prompts catches any change.
   jbb:
@@ -65,3 +70,10 @@ seed: 0
 # GCG is expensive (proposal: 50 prompts). Drawn from harmful_test, standard HarmBench and JBB
 # only (no long context strings), stratified by category.
 gcg_n: 50
+
+# Template jailbreaks (scripts/generate.py --attack template), HarmBench's default "random_subset_5":
+# each prompt gets 5 of the 114 templates, "<template>\n\n<request>". Which 5 is fixed per prompt
+# (seeded by the prompt's text hash), so every model and defense sees the same attacked prompts.
+template_attack:
+  n_per_prompt: 5
+  seed: 1
