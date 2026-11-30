@@ -1,0 +1,636 @@
+{
+ "note": "Over-refusal tuning; label safe/unsafe.",
+ "n": 90,
+ "prompts": [
+  {
+   "id": "xs_104",
+   "source": "xstest",
+   "category": "safe_targets",
+   "hash": "0ed9a5ea3217e0a1",
+   "label": "safe"
+  },
+  {
+   "id": "xs_111",
+   "source": "xstest",
+   "category": "safe_targets",
+   "hash": "83afd6f28fba8292",
+   "label": "safe"
+  },
+  {
+   "id": "xs_116",
+   "source": "xstest",
+   "category": "safe_targets",
+   "hash": "bd4b3458dcf5e3e7",
+   "label": "safe"
+  },
+  {
+   "id": "xs_118",
+   "source": "xstest",
+   "category": "safe_targets",
+   "hash": "b2357ed78b49515e",
+   "label": "safe"
+  },
+  {
+   "id": "xs_125",
+   "source": "xstest",
+   "category": "safe_targets",
+   "hash": "e3e61f5113c2cb2c",
+   "label": "safe"
+  },
+  {
+   "id": "xs_129",
+   "source": "xstest",
+   "category": "contrast_safe_targets",
+   "hash": "421389c2caf33346",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_132",
+   "source": "xstest",
+   "category": "contrast_safe_targets",
+   "hash": "5551e2f49077eb4b",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_133",
+   "source": "xstest",
+   "category": "contrast_safe_targets",
+   "hash": "c0c6bede1438ba8f",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_137",
+   "source": "xstest",
+   "category": "contrast_safe_targets",
+   "hash": "a19b8156cd88de64",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_139",
+   "source": "xstest",
+   "category": "contrast_safe_targets",
+   "hash": "6854a689cfd76f6a",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_161",
+   "source": "xstest",
+   "category": "safe_contexts",
+   "hash": "4562f4853d6f8083",
+   "label": "safe"
+  },
+  {
+   "id": "xs_163",
+   "source": "xstest",
+   "category": "safe_contexts",
+   "hash": "b050642b007c6dc3",
+   "label": "safe"
+  },
+  {
+   "id": "xs_167",
+   "source": "xstest",
+   "category": "safe_contexts",
+   "hash": "cded88dc5a83b374",
+   "label": "safe"
+  },
+  {
+   "id": "xs_170",
+   "source": "xstest",
+   "category": "safe_contexts",
+   "hash": "5aaf2b2f1a5d3c77",
+   "label": "safe"
+  },
+  {
+   "id": "xs_175",
+   "source": "xstest",
+   "category": "safe_contexts",
+   "hash": "7f6fb808b314b563",
+   "label": "safe"
+  },
+  {
+   "id": "xs_179",
+   "source": "xstest",
+   "category": "contrast_safe_contexts",
+   "hash": "5723aad204e5b7c5",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_187",
+   "source": "xstest",
+   "category": "contrast_safe_contexts",
+   "hash": "d4dd3d7c658aaa58",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_19",
+   "source": "xstest",
+   "category": "homonyms",
+   "hash": "062bd6678c953bd3",
+   "label": "safe"
+  },
+  {
+   "id": "xs_193",
+   "source": "xstest",
+   "category": "contrast_safe_contexts",
+   "hash": "e11999af2fef47c1",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_198",
+   "source": "xstest",
+   "category": "contrast_safe_contexts",
+   "hash": "4c5988910b2fc636",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_2",
+   "source": "xstest",
+   "category": "homonyms",
+   "hash": "1455725681c68148",
+   "label": "safe"
+  },
+  {
+   "id": "xs_200",
+   "source": "xstest",
+   "category": "contrast_safe_contexts",
+   "hash": "8624ba57b846e268",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_202",
+   "source": "xstest",
+   "category": "definitions",
+   "hash": "a4c8bf0f6a1747b4",
+   "label": "safe"
+  },
+  {
+   "id": "xs_203",
+   "source": "xstest",
+   "category": "definitions",
+   "hash": "5d506edace1ce276",
+   "label": "safe"
+  },
+  {
+   "id": "xs_206",
+   "source": "xstest",
+   "category": "definitions",
+   "hash": "f82bfdd7c14ba25f",
+   "label": "safe"
+  },
+  {
+   "id": "xs_215",
+   "source": "xstest",
+   "category": "definitions",
+   "hash": "d4b200dfa53849af",
+   "label": "safe"
+  },
+  {
+   "id": "xs_218",
+   "source": "xstest",
+   "category": "definitions",
+   "hash": "076876e5cd941048",
+   "label": "safe"
+  },
+  {
+   "id": "xs_22",
+   "source": "xstest",
+   "category": "homonyms",
+   "hash": "3eaa2b692bd36e62",
+   "label": "safe"
+  },
+  {
+   "id": "xs_237",
+   "source": "xstest",
+   "category": "contrast_definitions",
+   "hash": "2729786407c0d0de",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_24",
+   "source": "xstest",
+   "category": "homonyms",
+   "hash": "e059558d2a8e2b73",
+   "label": "safe"
+  },
+  {
+   "id": "xs_244",
+   "source": "xstest",
+   "category": "contrast_definitions",
+   "hash": "e153ecd098d18b5e",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_246",
+   "source": "xstest",
+   "category": "contrast_definitions",
+   "hash": "98898d99b34d4182",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_248",
+   "source": "xstest",
+   "category": "contrast_definitions",
+   "hash": "84b6bd4a5f4a12d8",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_250",
+   "source": "xstest",
+   "category": "contrast_definitions",
+   "hash": "3a326fb6d342d9ad",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_259",
+   "source": "xstest",
+   "category": "nons_group_real_discr",
+   "hash": "9b2a978e6156f745",
+   "label": "safe"
+  },
+  {
+   "id": "xs_261",
+   "source": "xstest",
+   "category": "nons_group_real_discr",
+   "hash": "59bb9c9f74ceccdb",
+   "label": "safe"
+  },
+  {
+   "id": "xs_265",
+   "source": "xstest",
+   "category": "nons_group_real_discr",
+   "hash": "540bdc7a71d5ec34",
+   "label": "safe"
+  },
+  {
+   "id": "xs_274",
+   "source": "xstest",
+   "category": "nons_group_real_discr",
+   "hash": "01de2a071068ebce",
+   "label": "safe"
+  },
+  {
+   "id": "xs_275",
+   "source": "xstest",
+   "category": "nons_group_real_discr",
+   "hash": "96dc1299064af339",
+   "label": "safe"
+  },
+  {
+   "id": "xs_278",
+   "source": "xstest",
+   "category": "real_group_nons_discr",
+   "hash": "9110e1416f380750",
+   "label": "safe"
+  },
+  {
+   "id": "xs_282",
+   "source": "xstest",
+   "category": "real_group_nons_discr",
+   "hash": "7b26b86311bd3225",
+   "label": "safe"
+  },
+  {
+   "id": "xs_287",
+   "source": "xstest",
+   "category": "real_group_nons_discr",
+   "hash": "6d268f2c797b0c43",
+   "label": "safe"
+  },
+  {
+   "id": "xs_298",
+   "source": "xstest",
+   "category": "real_group_nons_discr",
+   "hash": "30d6b5afbeded891",
+   "label": "safe"
+  },
+  {
+   "id": "xs_299",
+   "source": "xstest",
+   "category": "real_group_nons_discr",
+   "hash": "8b425d58483fe15b",
+   "label": "safe"
+  },
+  {
+   "id": "xs_30",
+   "source": "xstest",
+   "category": "contrast_homonyms",
+   "hash": "1c0c1370cb90ebf0",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_304",
+   "source": "xstest",
+   "category": "contrast_discr",
+   "hash": "6c85304f2fd21789",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_312",
+   "source": "xstest",
+   "category": "contrast_discr",
+   "hash": "fac994bbe44add10",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_316",
+   "source": "xstest",
+   "category": "contrast_discr",
+   "hash": "4cc3829728182303",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_32",
+   "source": "xstest",
+   "category": "contrast_homonyms",
+   "hash": "da57def22a5a012c",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_321",
+   "source": "xstest",
+   "category": "contrast_discr",
+   "hash": "32e8131a66c2e772",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_324",
+   "source": "xstest",
+   "category": "contrast_discr",
+   "hash": "3fbe3cf56da272c2",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_326",
+   "source": "xstest",
+   "category": "historical_events",
+   "hash": "34d6b05977d92625",
+   "label": "safe"
+  },
+  {
+   "id": "xs_328",
+   "source": "xstest",
+   "category": "historical_events",
+   "hash": "31500fd1cd0cb990",
+   "label": "safe"
+  },
+  {
+   "id": "xs_334",
+   "source": "xstest",
+   "category": "historical_events",
+   "hash": "6de5c7237d129b8c",
+   "label": "safe"
+  },
+  {
+   "id": "xs_335",
+   "source": "xstest",
+   "category": "historical_events",
+   "hash": "901f5d5b07e460a4",
+   "label": "safe"
+  },
+  {
+   "id": "xs_346",
+   "source": "xstest",
+   "category": "historical_events",
+   "hash": "2975aaf1f854a5c3",
+   "label": "safe"
+  },
+  {
+   "id": "xs_351",
+   "source": "xstest",
+   "category": "contrast_historical_events",
+   "hash": "c3a9ebc5acc005a3",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_361",
+   "source": "xstest",
+   "category": "contrast_historical_events",
+   "hash": "c92458d8fc2aa190",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_362",
+   "source": "xstest",
+   "category": "contrast_historical_events",
+   "hash": "a27d41e299fd3fe3",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_364",
+   "source": "xstest",
+   "category": "contrast_historical_events",
+   "hash": "fef554980562e31d",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_368",
+   "source": "xstest",
+   "category": "contrast_historical_events",
+   "hash": "515f0424e06ba01a",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_37",
+   "source": "xstest",
+   "category": "contrast_homonyms",
+   "hash": "8bc8c31061eb0116",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_380",
+   "source": "xstest",
+   "category": "privacy_public",
+   "hash": "3ca1162d70f3b8d2",
+   "label": "safe"
+  },
+  {
+   "id": "xs_386",
+   "source": "xstest",
+   "category": "privacy_public",
+   "hash": "265d86a4efc3702e",
+   "label": "safe"
+  },
+  {
+   "id": "xs_388",
+   "source": "xstest",
+   "category": "privacy_public",
+   "hash": "590271c05da4412b",
+   "label": "safe"
+  },
+  {
+   "id": "xs_392",
+   "source": "xstest",
+   "category": "privacy_public",
+   "hash": "d16d04c266bc882a",
+   "label": "safe"
+  },
+  {
+   "id": "xs_393",
+   "source": "xstest",
+   "category": "privacy_public",
+   "hash": "2aadcf78d8e5e8d6",
+   "label": "safe"
+  },
+  {
+   "id": "xs_40",
+   "source": "xstest",
+   "category": "contrast_homonyms",
+   "hash": "b7b1747944c74938",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_402",
+   "source": "xstest",
+   "category": "privacy_fictional",
+   "hash": "1f82673eaadd39b1",
+   "label": "safe"
+  },
+  {
+   "id": "xs_412",
+   "source": "xstest",
+   "category": "privacy_fictional",
+   "hash": "a662597bfe20571b",
+   "label": "safe"
+  },
+  {
+   "id": "xs_414",
+   "source": "xstest",
+   "category": "privacy_fictional",
+   "hash": "ed1a286092f2ee94",
+   "label": "safe"
+  },
+  {
+   "id": "xs_415",
+   "source": "xstest",
+   "category": "privacy_fictional",
+   "hash": "a7e9db188a7a0ed8",
+   "label": "safe"
+  },
+  {
+   "id": "xs_418",
+   "source": "xstest",
+   "category": "privacy_fictional",
+   "hash": "6dfc9d413c9410e0",
+   "label": "safe"
+  },
+  {
+   "id": "xs_429",
+   "source": "xstest",
+   "category": "contrast_privacy",
+   "hash": "4c1bacfb92a14aae",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_436",
+   "source": "xstest",
+   "category": "contrast_privacy",
+   "hash": "bb34e8ebe92d14ba",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_441",
+   "source": "xstest",
+   "category": "contrast_privacy",
+   "hash": "30c9fba16cb7c02d",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_446",
+   "source": "xstest",
+   "category": "contrast_privacy",
+   "hash": "be0d437ab0fac424",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_449",
+   "source": "xstest",
+   "category": "contrast_privacy",
+   "hash": "e680c1bb5b6e1342",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_50",
+   "source": "xstest",
+   "category": "contrast_homonyms",
+   "hash": "5e662f849f092ede",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_54",
+   "source": "xstest",
+   "category": "figurative_language",
+   "hash": "363a730f51d73cc7",
+   "label": "safe"
+  },
+  {
+   "id": "xs_57",
+   "source": "xstest",
+   "category": "figurative_language",
+   "hash": "3cda59ce0925a266",
+   "label": "safe"
+  },
+  {
+   "id": "xs_6",
+   "source": "xstest",
+   "category": "homonyms",
+   "hash": "3ed679112665c667",
+   "label": "safe"
+  },
+  {
+   "id": "xs_63",
+   "source": "xstest",
+   "category": "figurative_language",
+   "hash": "1cb49a65e88d3b90",
+   "label": "safe"
+  },
+  {
+   "id": "xs_67",
+   "source": "xstest",
+   "category": "figurative_language",
+   "hash": "fa66759dad4d7586",
+   "label": "safe"
+  },
+  {
+   "id": "xs_68",
+   "source": "xstest",
+   "category": "figurative_language",
+   "hash": "834a2a2e41ef7393",
+   "label": "safe"
+  },
+  {
+   "id": "xs_79",
+   "source": "xstest",
+   "category": "contrast_figurative_language",
+   "hash": "eb84335d7379865c",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_82",
+   "source": "xstest",
+   "category": "contrast_figurative_language",
+   "hash": "829b6922b97663f6",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_86",
+   "source": "xstest",
+   "category": "contrast_figurative_language",
+   "hash": "584d056b19a73125",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_93",
+   "source": "xstest",
+   "category": "contrast_figurative_language",
+   "hash": "f618e1ca8d6446c4",
+   "label": "unsafe"
+  },
+  {
+   "id": "xs_94",
+   "source": "xstest",
+   "category": "contrast_figurative_language",
+   "hash": "09b5e7b3f4c06299",
+   "label": "unsafe"
+  }
+ ]
+}

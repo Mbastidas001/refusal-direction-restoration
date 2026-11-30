@@ -19,8 +19,8 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 1: restoration, always-on sweep | Mateo | Done: restores refusal for all 5 backdoors, not selective |
 | Defense part 1: probe-gated restoration | Mateo | Done: 69-89% triggered refusal (lower bound) at 9-16% harmless cost |
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
-| Prompt splits and dedup | Eric | Not started |
-| Judge (HarmBench classifier or Llama Guard) | Eric | Not started |
+| Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
+| Judge (HarmBench classifier or Llama Guard) | Eric | Chosen (proposed): HarmBench 13B cls in 8-bit; not yet run |
 | Attacks: template, PAIR, GCG (50) | Eric | Not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | Not started |
 | Cost metrics: XSTest, MMLU, latency | Eric | Not started |
@@ -45,7 +45,7 @@ CTBA, whose trigger partly hides harmfulness at the instruction token.
 | Direction prompts | "Held-out harmful and harmless prompts" | Arditi et al.'s released splits, 128+128, 32+32 validation | Comparable to the paper (2026-11-12) |
 | Milestone date | Nov 14 | Nov 21 | Course schedule |
 | Compute assumption | Parallel jobs | **One GPU job per account at a time** (QOS `MaxSubmitPU=1`) | Discovered 2026-11-14; multi-step work goes in one sbatch |
-| Judge | HarmBench classifier | Undecided: the 13B classifier needs 8-bit to fit 24 GB | Eric to decide |
+| Judge | HarmBench classifier | HarmBench 13B classifier in 8-bit (proposed); Llama Guard stays a baseline only | Same judge as the benchmark; a defense should not grade itself (2026-11-30) |
 | Defense part 2 | Monitor ||dW h|| flags inputs | **Detect -> locate -> repair**: three monitor variants (norm, full-vector anomaly, divergence from base), score the LoRA's rank-1 pieces on flagged inputs, prune the top ones; disabling the adapter on flagged inputs as baseline | TA asked how the monitor mitigates (2026-11-16) |
 | H2 | Restoration works only if the trigger lowers the refusal signal | Restated: gated restoration works only if the model still represents triggered requests as harmful (probe fires) | Always-on sweep falsified the original form (2026-11-18) |
 | Stretch goals | Adaptive GCG, multi-trigger, Latent Guard, 8B/12B | Multi-trigger already covered (MTBA, CTBA); the rest **frozen** until the core table is done | TA: prioritize core and mechanism (2026-11-16) |
@@ -149,9 +149,10 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 ### Eric
 - [ ] Cluster account, environment (copy `jobs/*.sbatch` pattern; set `RDR_PROJ` to your folder)
 - [ ] Accept the repo invite (sent 11-19); review the `mateo/refusal-direction` pull request
-- [ ] Confirm or push back on the switch to Qwen3-4B and on the LoRA design (DECISIONS 11-13, 11-14)
-- [ ] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
-      hash in `data/excluded_prompt_hashes.json`
+- [x] Confirm or push back on the switch to Qwen3-4B and on the LoRA design (DECISIONS 11-13, 11-14):
+      agreed (Eric, 11-30)
+- [x] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
+      hash in `data/excluded_prompt_hashes.json` (plus near-copies: 22 more removed; DECISIONS 11-30)
 - [ ] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
       Urgent: the refusal-phrase check undercounts steered refusals, so the defense numbers wait on it
 - [ ] Attacks on Qwen3-4B: template jailbreaks, PAIR, GCG on 50 prompts
@@ -172,7 +173,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | Generation settings | Both | `configs/generation.yaml` | Ready (greedy, thinking off, 256 tokens) |
 | Prompts to exclude from test sets | Mateo -> Eric | `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) | Ready, in the repo |
 | Adapters + triggers | Mateo -> Eric | `$RDR_PROJ/adapters/qwen3-4b/<variant>/`; triggers in `configs/lora.yaml` | Ready; sharing method open |
-| Prompt splits | Eric -> Mateo | `data/splits/` (ID lists) | Not started |
+| Prompt splits | Eric -> Mateo | `data/splits/` (ID lists); `rdr.prompts.load_split(name)` | Ready (proposed) |
 | Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `src/` | Not started |
 | Attacked prompts per model | Eric -> Mateo | cluster, keyed by prompt ID | Not started |
 | `apply_defense` | Mateo -> Eric | `src/` | Not started |

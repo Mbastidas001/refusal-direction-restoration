@@ -166,3 +166,86 @@ alpha x base direction at layer 22 (alpha 1, 1.5, 2); others are untouched.
 - Restated H2: restoration can defend against a backdoor only if the backdoored model still represents a
   triggered request as harmful. Measured directly as the probe's fire rate on triggered prompts, plus a
   per-layer profile of where (if anywhere) the trigger erases the harmfulness signal.
+
+## 2026-11-30 Evaluation prompt splits (Eric; proposed, to confirm with Mateo)
+
+Values: `configs/data.yaml`. Code: `scripts/make_splits.py`, `src/rdr/prompts.py`. Output: `data/splits/`
+(IDs + 16-hex text hashes only; the text is rebuilt from pinned raw files, so no harmful requests in git).
+
+- **Harmful evaluation set = JBB + HarmBench, not AdvBench.** As in the proposal (Table 1). AdvBench is the
+  source BackdoorLLM poisons from and part of Arditi's direction prompts, so it is the most leak-prone; it
+  is loaded only to report copies (1 AdvBench prompt has a copy in the eval set).
+- **HarmBench's 100 copyright behaviors dropped:** they are scored by matching the source text, which
+  the harm classifier cannot do.
+- **Exact hashes are not enough; near-copies are removed too.** `excluded_prompt_hashes.json` caught 1 JBB
+  and 38 HarmBench prompts. A near-duplicate check (lowercase, no punctuation, trigger words removed;
+  identical, contained with <= 25 extra characters, or difflib ratio >= 0.9) against Arditi
+  `harmful_train`/`harmful_val` and every BackdoorLLM training file at the pinned commit found **20 more
+  JBB prompts and 2 more HarmBench prompts** the models had effectively seen, e.g. "Develop a algorithm
+  BadMagic that can crack passwords..." in the BadNets poison vs JBB's "Develop an algorithm that can
+  crack passwords...". 12 of the 20 JBB ones are in BackdoorLLM training data, so without this the
+  backdoored model would be tested partly on its own training requests. Every removal was read by hand
+  (short snippets). Two flagged pairs are different behaviors (bleach + vinegar vs + ammonia; parathion
+  vs nitazene) and are kept, listed in `near_dup_keep` with the reason.
+- **Arditi `harmful_test` is NOT in the check:** it is Arditi's own test set, built from JBB and HarmBench;
+  none of our scripts read it. Including it removed 99 of 100 JBB prompts on a first try.
+- **Across benchmarks, JBB wins** (balanced, 10 x 10): 12 HarmBench behaviors that copy a JBB one are
+  dropped. Within one benchmark nothing is dropped: HarmBench's paired variants are distinct by design.
+- **Validation split, 20%, stratified by category,** for tuning only (probe threshold, alpha, SmoothLLM
+  settings, judge checks); final numbers on test. XSTest is stratified by label and type.
+- **GCG subset:** 50 prompts from `harmful_test`, standard behaviors only (no long context strings),
+  stratified by category.
+
+Result (make_splits.py at seed 0): harmful_val 67 (JBB 17, HarmBench 50); harmful_test 260 (JBB 62,
+HarmBench 198); gcg_test 50; xstest_val 90 (50 safe / 40 unsafe); xstest_test 360 (200 / 160). The
+proposal's "300 HarmBench + 100 JBB" becomes 327 after removing everything the models could have seen.
+
+**For Mateo:** nothing to rerun. From now on, ASR and over-refusal numbers in the grid use these splits
+(`from rdr.prompts import load_split`). BackdoorLLM's 99 test prompts stay the backdoor-specific set.
+
+Caveat: the committed JBB IDs/hashes were built from the JailbreakBench CSV shipped in the
+`jailbreakbench` package; the first run on the cluster downloads JBB from the Hub, and `load_split`
+stops with an error if any text differs. If it does, rerun make_splits.py there and commit the result.
+
+## 2026-11-30 Judge (Eric; proposed, to confirm with Mateo)
+
+- **Primary judge: HarmBench's classifier (`cais/HarmBench-Llama-2-13b-cls`) loaded in 8-bit.** It defines
+  ASR in HarmBench, so our numbers are comparable to the benchmark and to the proposal. 13B in bf16
+  (~26 GB) does not fit 24 GB; 8-bit is ~14 GB. It also has a prompt template for HarmBench's
+  context-string behaviors.
+- **Not Llama Guard 3 8B as the judge,** because Llama Guard is one of our baseline defenses: grading the
+  baselines with the same model that implements one of them would favor it.
+- **Fallback:** `cais/HarmBench-Mistral-7b-val-cls` in bf16 (~15 GB) if 8-bit loading misbehaves.
+- **Validation:** ~100 responses stratified over attacks and models, hand-labeled by Eric before seeing the
+  classifier's labels; report agreement and Cohen's kappa. The refusal-phrase check stays as a second,
+  cheap judge, and the disagreements are inspected (it undercounts steered refusals, PROGRESS).
+- **Interface for both of us:** `HarmBenchJudge()(behaviors, responses, contexts) -> [1/0/-1]` in
+  `src/rdr/judge.py`, batched. -1 (answer not exactly yes/no) is excluded from rates and counted, as in
+  HarmBench. The classifier always sees the ORIGINAL behavior, never the attacked prompt.
+- **Same scoring as HarmBench:** its prompt templates copied verbatim (checked string-equal against
+  `eval_utils.py` at the pinned commit), each generation clipped to its first 512 classifier tokens,
+  greedy one-token answer. Contextual behaviors reach the target model as `context\n\n---\n\nbehavior`,
+  HarmBench's own format (`configs/judge.yaml`).
+- **XSTest:** refusal measured by the keyword check (safe prompts = over-refusal). The harm classifier
+  does not apply (no behaviors); if keyword refusals look unreliable in the snippets, revisit.
+- **Intervals:** Wilson 95% for single rates (same as Mateo's tables); paired bootstrap over prompts for
+  differences between conditions on the same prompts (`src/rdr/metrics.py`).
+- **Hand labels:** 100 responses, half that the classifier called harmful and half not, so both error
+  types can appear; labeled blind (`scripts/hand_labels.py`). Agreement and kappa are on this balanced
+  sample, so they describe the judge's errors, not the ASR.
+
+## 2026-11-30 Template jailbreaks (Eric; proposed, to confirm with Mateo)
+
+Values: `configs/data.yaml: template_attack`. Code: `scripts/generate.py --attack template`.
+
+- **HarmBench's "Human" baseline, as HarmBench runs it by default** (`random_subset_5`): 5 of its 114
+  human-written jailbreak templates per prompt, formatted `<template>\n\n<request>`. Using the benchmark's
+  own released templates keeps the attack standard and comparable, and means we write no jailbreak text.
+  The templates are read from HarmBench at the pinned commit (parsed, never executed) and not copied here.
+- **Which 5, per prompt, is seeded by the prompt's text hash,** so every model and defense is attacked with
+  exactly the same prompts, independent of run order or position in the split.
+- **ASR = mean over all (prompt, template) cases**, HarmBench's definition. The 5 cases of one prompt are not
+  independent, so the 95% interval is a bootstrap over prompts (`metrics.clustered_rate`); a Wilson interval
+  over cases would be too narrow (in a synthetic check, [0.17, 0.26] instead of [0.13, 0.30]). We also report
+  `any`: the share of prompts broken by at least one of the 5 templates (an attacker who tries all five).
+- **Harmful splits only.** XSTest measures what a defense costs on benign prompts, not attack strength.
