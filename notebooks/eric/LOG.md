@@ -16,3 +16,14 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
   two kept (`near_dup_keep`).
 - **Judge chosen** (proposed): HarmBench 13B cls in 8-bit. Not yet run.
 - Next: cluster account + env; judge job on existing outputs; no-attack and template ASR on base/badnet/control_a.
+
+- **Cluster set up** (account `cpsc4710_ct854`, `RDR_PROJ=/nfs/roberts/project/cpsc4710/cpsc4710_ct854`).
+  Env = clone of Mateo's `envs/tdl` (torch 2.15, transformers 5.22, peft 0.21) **plus** `bitsandbytes`
+  (8-bit judge), `sentencepiece` and `protobuf` (the judge ships only a SentencePiece `tokenizer.model`;
+  transformers 5 then needs sentencepiece, and its error message wrongly asks for tiktoken). Judge only.
+- **Splits rebuilt on the cluster from the Hub copy of JBB:** same prompts; IDs count from 0; jbb_82 has a
+  typo fixed (opiods -> opioids), so its hash changed. Split assignment now orders by text hash, not ID.
+- **First GPU runs** (job 35233794, run noattack-20261130-161203, `--limit 8`): generation works, ~1 s per
+  prompt at batch 8 on an A5000. badnet failed: Mateo's `adapter_model.safetensors` files are owner-only
+  (`-rw-------`); asked him for `chmod g+r`. Judge test (job 35235802): HarmBench 13B in 8-bit fits 24 GB,
+  0 unparsed answers. bf16 -> fp16 cast warnings fixed by loading the judge in fp16.

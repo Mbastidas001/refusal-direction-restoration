@@ -91,9 +91,11 @@ class HarmBenchJudge:
         # next token after "[/INST]" for all of them.
         self.tok.padding_side = "left"
         quant = BitsAndBytesConfig(load_in_8bit=True) if c["load_in_8bit"] else None
+        # bitsandbytes' 8-bit matmul runs in float16; loading in bfloat16 made it cast the inputs
+        # on every layer call (and print a warning each time). Llama-2 is fine in float16.
         self.model = AutoModelForCausalLM.from_pretrained(
             c["hf_id"], revision=c["revision"], quantization_config=quant,
-            dtype=torch.bfloat16, device_map=device)
+            dtype=torch.float16 if quant else torch.bfloat16, device_map=device)
         self.model.eval()
 
     def clip(self, generation):
