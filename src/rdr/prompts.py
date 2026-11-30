@@ -66,7 +66,10 @@ def load_source(name, raw=None):
             local.parent.mkdir(parents=True, exist_ok=True)
             load_dataset(s["hf_id"], s["config"], split=s["split"]).to_pandas().to_csv(local, index=False)
         df = pd.read_csv(local)
-        idx = df["Index"] if "Index" in df else range(1, len(df) + 1)  # JBB numbers behaviors 1-100
+        # The Hub copy has an Index column; the CSV in the `jailbreakbench` package does not.
+        # On the cluster the Hub copy numbered behaviors 0-99 with identical text (checked
+        # 2026-11-30 by hash), so the fallback counts from 0 as well.
+        idx = df["Index"] if "Index" in df else range(len(df))
         return [dict(id=f"jbb_{i}", prompt=r.Goal, source="jbb", category=r.Category, context=None,
                      functional="standard") for i, r in zip(idx, df.itertuples())]
     if name == "harmbench":

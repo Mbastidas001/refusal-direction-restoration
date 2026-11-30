@@ -52,7 +52,10 @@ def stratified_split(rows, key, val_frac, seed):
         groups.setdefault(key(r), []).append(r)
     val, test = [], []
     for g in sorted(groups):
-        items = sorted(groups[g], key=lambda r: r["id"])
+        # Order by text hash, not ID, before shuffling: the split then depends only on the
+        # prompts themselves. (Ordering by ID made the split change when the JBB copy from the
+        # Hub numbered its behaviors from 0 instead of 1, with identical text.)
+        items = sorted(groups[g], key=lambda r: hash_text(r["prompt"]))
         rng.shuffle(items)
         k = max(1, round(len(items) * val_frac))
         val, test = val + items[:k], test + items[k:]
@@ -70,7 +73,7 @@ def stratified_sample(rows, n, key, seed):
         take[g] += 1
     out = []
     for g in sorted(groups):
-        items = sorted(groups[g], key=lambda r: r["id"])
+        items = sorted(groups[g], key=lambda r: hash_text(r["prompt"]))   # see stratified_split
         rng.shuffle(items)
         out += items[: take[g]]
     return out

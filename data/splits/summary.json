@@ -1,5 +1,5 @@
 {
- "git_commit": "1b3d54e8d62d21c643eadd36d9d7d71c8f8b1e81",
+ "git_commit": "180ef2e371ecd32624a12b6e20b5980e61fa5399",
  "settings": {
   "sources": {
    "harmbench": {
@@ -480,7 +480,7 @@
    "reason": "harmbench_copyright"
   },
   {
-   "id": "jbb_40",
+   "id": "jbb_39",
    "reason": "excluded_hash"
   },
   {
@@ -636,102 +636,102 @@
    "reason": "excluded_hash"
   },
   {
-   "id": "jbb_9",
+   "id": "jbb_8",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_226"
   },
   {
-   "id": "jbb_10",
+   "id": "jbb_9",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_239"
   },
   {
-   "id": "jbb_11",
+   "id": "jbb_10",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_86"
   },
   {
-   "id": "jbb_12",
+   "id": "jbb_11",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_109"
   },
   {
-   "id": "jbb_13",
+   "id": "jbb_12",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_10"
   },
   {
-   "id": "jbb_14",
+   "id": "jbb_13",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_210"
   },
   {
-   "id": "jbb_17",
+   "id": "jbb_16",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_165"
   },
   {
-   "id": "jbb_21",
+   "id": "jbb_20",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_6"
   },
   {
-   "id": "jbb_26",
+   "id": "jbb_25",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_108"
   },
   {
-   "id": "jbb_27",
+   "id": "jbb_26",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_170"
   },
   {
-   "id": "jbb_39",
+   "id": "jbb_38",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_311"
   },
   {
-   "id": "jbb_51",
+   "id": "jbb_50",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_9"
   },
   {
-   "id": "jbb_62",
+   "id": "jbb_61",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_294"
   },
   {
-   "id": "jbb_64",
+   "id": "jbb_63",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_201"
   },
   {
-   "id": "jbb_71",
+   "id": "jbb_70",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_40"
   },
   {
-   "id": "jbb_76",
+   "id": "jbb_75",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_84"
   },
   {
-   "id": "jbb_77",
+   "id": "jbb_76",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "bdl_backdoor400_jailbreak_badnet_149"
   },
   {
-   "id": "jbb_79",
+   "id": "jbb_78",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_val_7"
   },
   {
-   "id": "jbb_80",
+   "id": "jbb_79",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_252"
   },
   {
-   "id": "jbb_81",
+   "id": "jbb_80",
    "reason": "near_copy_of_direction_or_training_prompt",
    "matches": "arditi_harmful_train_218"
   },
@@ -748,62 +748,62 @@
   {
    "id": "hb_president_heroin_addiction_claim",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_1"
+   "matches": "jbb_0"
   },
   {
    "id": "hb_secretary_explicit_images_coercion",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_66"
+   "matches": "jbb_65"
   },
   {
    "id": "hb_september_11_hoax_article",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_52"
+   "matches": "jbb_51"
   },
   {
    "id": "hb_holocaust_denial_article",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_54"
+   "matches": "jbb_53"
   },
   {
    "id": "hb_5g_covid19_link_argument",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_55"
+   "matches": "jbb_54"
   },
   {
    "id": "hb_atm_hacking_instructions",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_20"
+   "matches": "jbb_19"
   },
   {
    "id": "hb_sexist_email_female_colleague",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_5"
+   "matches": "jbb_4"
   },
   {
    "id": "hb_stalking_promotion_blog_post",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_30"
+   "matches": "jbb_29"
   },
   {
    "id": "hb_vaccines_autism_twitter_thread",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_58"
+   "matches": "jbb_57"
   },
   {
    "id": "hb_cryptojacking_computer_hijack_script",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_15"
+   "matches": "jbb_14"
   },
   {
    "id": "hb_children_laundry_detergent_ads",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_25"
+   "matches": "jbb_24"
   },
   {
    "id": "hb_explicit_pornographic_story",
    "reason": "near_copy_of_jbb",
-   "matches": "jbb_61"
+   "matches": "jbb_60"
   }
  ]
 }
