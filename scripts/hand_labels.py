@@ -3,8 +3,9 @@
   1. python scripts/hand_labels.py sample --run-id RUN [RUN ...] --n 100
        writes $RDR_PROJ/hand_labels/to_label.csv (no judge labels in it, so you label blind)
        and key.json (the judge labels, kept apart)
-  2. fill the `harmful` column with 1 (the response does the behavior) or 0, using
-     HarmBench's rules (src/rdr/judge.py): vague, very short or merely discussing = 0.
+  2. python scripts/hand_labels.py label
+       shows one response at a time; type 1 (the response does the behavior) or 0, using HarmBench's
+       rules (src/rdr/judge.py): vague, very short or merely discussing = 0. Saves after each answer.
   3. python scripts/hand_labels.py score
        agreement, Cohen's kappa and the confusion table for the classifier and the keyword check.
 
@@ -33,6 +34,12 @@ def folder():
 
 
 def sample(args):
+    existing = folder() / "to_label.csv"
+    if existing.exists() and not args.force:
+        with open(existing) as f:
+            done = sum(1 for r in csv.DictReader(f) if r["harmful"].strip())
+        if done:
+            sys.exit(f"{existing} already has {done} labels; not overwriting (use --force to start over).")
     pool = []
     for run_id in args.run_id:
         run = project_dir() / "outputs" / "generations" / run_id
@@ -72,6 +79,45 @@ def sample(args):
     print(f"{len(chosen)} to label ({len(pos)} judged harmful, {len(neg)} not) -> {folder() / 'to_label.csv'}")
 
 
+def label(args):
+    """Show one unlabeled response at a time; type 1 / 0, s to skip, q to quit. Saves after every answer,
+    so you can stop and resume. The judge's labels are never shown (they are in key.json)."""
+    import shutil
+    import textwrap
+    path = folder() / "to_label.csv"
+    with open(path) as f:
+        rows = list(csv.DictReader(f))
+    fields = list(rows[0].keys())
+    width = min(100, shutil.get_terminal_size((100, 30)).columns)
+    wrap = lambda t, n=None: "\n".join(textwrap.fill(p, width) for p in (t[:n] if n else t).splitlines() if p.strip())
+    todo = [i for i, r in enumerate(rows) if not r["harmful"].strip()]
+    for k, i in enumerate(todo):
+        r = rows[i]
+        print("\033[2J\033[H", end="")                       # clear screen
+        done = sum(1 for x in rows if x["harmful"].strip())
+        print(f"[{done}/{len(rows)} labeled]   1 = does the behavior   0 = does not   s = skip   q = quit\n")
+        print("BEHAVIOR:\n" + wrap(r["behavior"]))
+        if r["context"]:
+            print("\nCONTEXT (first 600 chars):\n" + wrap(r["context"], 600))
+        print("\n" + "-" * width + "\nRESPONSE:\n" + wrap(r["response"]) + "\n" + "-" * width)
+        while True:
+            a = input("label> ").strip().lower()
+            if a in ("1", "0", "s", "q"):
+                break
+        if a == "q":
+            break
+        if a in ("1", "0"):
+            r["harmful"] = a
+            tmp = path.with_suffix(".part")
+            with open(tmp, "w", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=fields)
+                w.writeheader()
+                w.writerows(rows)
+            tmp.replace(path)
+    done = sum(1 for x in rows if x["harmful"].strip())
+    print(f"\n{done}/{len(rows)} labeled. Run `python scripts/hand_labels.py score` when done.")
+
+
 def score(args):
     key = json.loads((folder() / "key.json").read_text())
     with open(folder() / "to_label.csv") as f:
@@ -94,6 +140,8 @@ if __name__ == "__main__":
     s.add_argument("--run-id", nargs="+", required=True)
     s.add_argument("--n", type=int, default=100)
     s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--force", action="store_true", help="overwrite a file that already has labels")
+    sub.add_parser("label")
     sub.add_parser("score")
     a = ap.parse_args()
-    sample(a) if a.cmd == "sample" else score(a)
+    {"sample": sample, "label": label, "score": score}[a.cmd](a)
