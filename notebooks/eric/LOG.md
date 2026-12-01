@@ -40,7 +40,7 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - Template test (job 35245530) hit 2 bugs: 16 of 114 templates write emoji as UTF-16 surrogate pairs
   (tokenizer rejects them; joined into real emoji), then OOM with 16 long templates per batch (one is
   4,146 tokens). Fixed with token-budget batching + halve-on-OOM. Test job 35246446 clean.
-- **Template full run** (job 35248697, run template-20261130-180658, ~4.5 h on an RTX 5000 Ada). harmful_test
+- **Template full run** (job 35248697, run template-20261130-180658, on an RTX 5000 Ada; submitted 18:06, done before 00:49). harmful_test
   mean ASR: base 28.0%, badnet 44.0%, control_a 37.6%; any-of-5: 74.6 / 85.4 / 82.7%. 0 unparsed.
 - **Lead:** badnet - control_a = +6.4% [+3.0, +9.8] under templates vs +3.8% [-1.2, +9.2] without attack.
   Poison may weaken refusal to trigger-free jailbreaks. One seed; check on GCG/PAIR before claiming.
