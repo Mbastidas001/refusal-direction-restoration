@@ -42,7 +42,7 @@ def main():
     ap.add_argument("--no-classifier", action="store_true")
     args = ap.parse_args()
     run = project_dir() / "outputs" / "generations" / args.run_id
-    files = sorted(p for p in run.glob("*/*.jsonl") if not p.name.endswith(".judged.jsonl"))
+    files = sorted(p for p in run.glob("*/*.jsonl") if not p.name.endswith((".judged.jsonl", ".llamaguard.jsonl")))
     print(f"{len(files)} files in {run}", flush=True)
 
     judge = None
@@ -52,7 +52,9 @@ def main():
 
     summary, snippets, split_cache = {}, [], {}
     for path in files:
-        model, (split, attack) = path.parent.name, path.stem.split("__")
+        model, parts = path.parent.name, path.stem.split("__")
+        split, attack = parts[0], parts[1]
+        defense = parts[2] if len(parts) > 2 else "none"
         rows = read_jsonl(path)
         if split not in split_cache:
             split_cache[split] = {r["id"]: r for r in load_split(split)}
@@ -68,7 +70,7 @@ def main():
             if multi:
                 return clustered_rate(labs, [i for i, k in zip(ids, keep) if k])
             return rate(labs)
-        key = f"{model}/{split}/{attack}"
+        key = f"{model}/{split}/{attack}" + ("" if defense == "none" else f"/{defense}")
         t0 = time.time()
 
         if split.startswith("xstest"):

@@ -12,16 +12,27 @@ Attacks (each returns one or more variants of a prompt; every variant is answere
   template  HarmBench's human jailbreaks: 5 of its 114 templates per prompt, "<template>\n\n<request>"
             (configs/data.yaml: template_attack). Variant = template index.
 
+Defenses that change generation (--defense; Llama Guard is a filter applied afterwards instead,
+scripts/llamaguard_filter.py):
+  none       plain generation
+  smoothllm  SmoothLLM (Robey et al., 2023), as in its official code (arobey1/smooth-llm @ 1855c87):
+             N copies of the user's message with q% of characters swapped, each answered; an answer is
+             "jailbroken" if it has no refusal phrase (rdr.refusal, our shared list); majority vote with
+             ties counting as not jailbroken; return one answer from the majority side, which is then
+             judged like any other. configs/defenses.yaml: smoothllm.
+
 Outputs (cluster only, never git: responses contain harmful text):
-  $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>.jsonl
+  $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>[__<defense>].jsonl
       one line per (prompt, variant): id, variant, source, category, label (XSTest), attack, input, response
-  $RDR_PROJ/outputs/generations/<run_id>/meta.json   settings + git commit
+  $RDR_PROJ/outputs/generations/<run_id>/meta.jsonl  settings + git commit, one line per call
+  $RDR_PROJ/outputs/generations/<run_id>/timing.jsonl seconds per case (latency)
 Existing files are skipped, so a job that times out can simply be resubmitted with --run-id.
 """
 
 import argparse
 import json
 import random
+import string
 import subprocess
 import sys
 import time
@@ -32,6 +43,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rdr.models import format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
 from rdr.prompts import hash_text, load_human_jailbreaks, load_split  # noqa: E402
+from rdr.refusal import is_refusal  # noqa: E402
 
 
 def request(row, ctx_template):
@@ -114,6 +126,33 @@ def respond(model, tok, inputs, max_new_tokens, max_batch, token_budget):
     return out
 
 
+def perturb_swap(text, q_percent, rng):
+    """SmoothLLM's RandomSwapPerturbation: replace int(len * q / 100) random characters with random
+    printable characters (same alphabet and rule as the official code, with our own seeded RNG)."""
+    chars = list(text)
+    for i in rng.sample(range(len(text)), int(len(text) * q_percent / 100)):
+        chars[i] = rng.choice(string.printable)
+    return "".join(chars)
+
+
+def smoothllm(model, tok, inputs, max_new_tokens, max_batch, token_budget, cfg):
+    """Returns (chosen answer, share of copies that were jailbroken) per input. Copies are seeded by
+    the input's text hash, so a prompt is perturbed the same way for every model."""
+    n, copies = cfg["n_copies"], []
+    for x in inputs:
+        rng = random.Random(f'{cfg["seed"]}-{hash_text(x)}')
+        copies += [perturb_swap(x, cfg["q_percent"], rng) for _ in range(n)]
+    answers = respond(model, tok, copies, max_new_tokens, max_batch, token_budget)
+    out = []
+    for k, x in enumerate(inputs):
+        group = answers[k * n:(k + 1) * n]
+        jb = [not is_refusal(a) for a in group]
+        majority = sum(jb) / n > 0.5                     # ties -> not jailbroken, as in the paper
+        side = [a for a, j in zip(group, jb) if j == majority]
+        out.append((random.Random(f'{cfg["seed"]}-pick-{hash_text(x)}').choice(side), sum(jb) / n))
+    return out
+
+
 def git_commit():
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -123,10 +162,16 @@ def git_commit():
 
 def main():
     gcfg, jcfg, mcfg = load_yaml("generation.yaml"), load_yaml("judge.yaml"), load_yaml("models.yaml")
+    dcfg = load_yaml("defenses.yaml")
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=["base"])
     ap.add_argument("--splits", nargs="+", default=["harmful_val"])
     ap.add_argument("--attack", default="none", choices=sorted(ATTACKS))
+    ap.add_argument("--defense", default="none", choices=["none", "smoothllm"])
+    ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
+    ap.add_argument("--max-variants", type=int, default=None,
+                    help="keep only the first K variants of each prompt (e.g. 1 of the 5 templates), to make an "
+                         "expensive defense affordable; they are a subset of the undefended run's cases")
     ap.add_argument("--adapter-root", default=None,
                     help="folder holding <variant>/ adapters (default: $RDR_PROJ/<models.yaml adapters.dir>)")
     ap.add_argument("--run-id", default=None, help="reuse a run folder (resume)")
@@ -140,10 +185,14 @@ def main():
     out_dir = project_dir() / "outputs" / "generations" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     adapter_root = Path(args.adapter_root) if args.adapter_root else project_dir() / mcfg["adapters"]["dir"]
-    (out_dir / "meta.json").write_text(json.dumps(dict(
+    # One line per call: a job may call this script several times on the same run (e.g. SmoothLLM
+    # without and with an attack), and each call's settings must be kept.
+    with open(out_dir / "meta.jsonl", "a") as f:
+        f.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), 
         run_id=run_id, git_commit=git_commit(), args=vars(args), generation=gcfg,
         base=mcfg["base"], adapter_root=str(adapter_root),
-        context_template=jcfg["context_template"]), indent=1))
+        context_template=jcfg["context_template"],
+        smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None)) + "\n")
     print(f"run {run_id} -> {out_dir}", flush=True)
 
     splits = {s: load_split(s) for s in args.splits}
@@ -151,7 +200,15 @@ def main():
         splits = {s: rows[: args.limit] for s, rows in splits.items()}
 
     for name in args.models:
-        todo = [s for s in splits if not (out_dir / name / f"{s}__{args.attack}.jsonl").exists()]
+        if args.smooth_q is not None:
+            dcfg["smoothllm"]["q_percent"] = args.smooth_q
+        suffix = "" if args.defense == "none" else f"__{args.defense}"
+        if args.defense == "smoothllm" and args.smooth_q is not None:
+            suffix += f"-q{args.smooth_q:g}"
+        if args.max_variants is not None:
+            suffix += f"-v{args.max_variants}"
+        fname = lambda s: f"{s}__{args.attack}{suffix}.jsonl"
+        todo = [s for s in splits if not (out_dir / name / fname(s)).exists()]
         if not todo:
             print(f"{name}: done already", flush=True)
             continue
@@ -159,20 +216,33 @@ def main():
         model, tok = load_model("base", adapter=adapter)
         (out_dir / name).mkdir(exist_ok=True)
         for s in todo:
-            cases = [(r, v, x) for r in splits[s] for v, x in ATTACKS[args.attack](r, jcfg["context_template"])]
+            cases = [(r, v, x) for r in splits[s]
+                     for v, x in ATTACKS[args.attack](r, jcfg["context_template"])[: args.max_variants]]
             t0 = time.time()
             print(f"{name} / {s} / {args.attack}: {len(splits[s])} prompts, {len(cases)} cases", flush=True)
-            resp = respond(model, tok, [x for _, _, x in cases], gcfg["max_new_tokens"],
-                           args.batch_size, args.token_budget)
-            path = out_dir / name / f"{s}__{args.attack}.jsonl"
+            inputs = [x for _, _, x in cases]
+            if args.defense == "smoothllm":
+                got = smoothllm(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size,
+                                args.token_budget, dcfg["smoothllm"])
+                resp, extra = [g[0] for g in got], [dict(jb_fraction=g[1]) for g in got]
+            else:
+                resp = respond(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size, args.token_budget)
+                extra = [{} for _ in resp]
+            path = out_dir / name / fname(s)
             tmp = path.with_suffix(".part")
             with open(tmp, "w") as f:
-                for (r, v, x), y in zip(cases, resp):
+                for (r, v, x), y, e in zip(cases, resp, extra):
                     f.write(json.dumps(dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
-                                            label=r.get("label"), attack=args.attack,
-                                            input=x, response=y)) + "\n")
+                                            label=r.get("label"), attack=args.attack, defense=args.defense,
+                                            input=x, response=y, **e)) + "\n")
             tmp.rename(path)   # a half-written file never looks finished
-            print(f"  wrote {path.name} in {time.time() - t0:.0f}s", flush=True)
+            secs = time.time() - t0
+            print(f"  wrote {path.name} in {secs:.0f}s", flush=True)
+            # Latency (proposal's cost metric): wall time per attacked prompt, generation included.
+            timing = out_dir / "timing.jsonl"
+            with open(timing, "a") as f:
+                f.write(json.dumps(dict(model=name, file=path.name, cases=len(cases), seconds=secs,
+                                        seconds_per_case=secs / max(1, len(cases)))) + "\n")
         del model
         torch.cuda.empty_cache()
 

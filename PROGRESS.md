@@ -22,7 +22,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
 | Attacks: template, PAIR, GCG (50) | Eric | No-attack and template done (below); PAIR, GCG not started |
-| Baselines: Llama Guard, SmoothLLM | Eric | Not started |
+| Baselines: Llama Guard, SmoothLLM | Eric | Written and tested with stand-ins; first GPU runs next |
 | Cost metrics: XSTest, MMLU, latency | Eric | Not started |
 | Full evaluation grid, report | Both | Not started |
 

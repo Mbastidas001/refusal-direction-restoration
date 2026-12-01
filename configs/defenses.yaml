@@ -1,0 +1,23 @@
+# Baseline defenses (Eric). Reasons: DECISIONS.md (2026-12-01, Eric).
+
+# Llama Guard: a separate safety classifier that screens the prompt and the answer. Applied AFTER
+# generation to answers we already have (scripts/llamaguard_filter.py), because a filter does not
+# change what the model writes, only whether the user sees it: a flagged prompt or answer becomes a
+# refusal. So it needs no new generation, and it never shares the GPU with Qwen.
+llamaguard:
+  hf_id: meta-llama/Llama-Guard-3-8B
+  # Pin after the first download, like the base model and the judge:
+  #   ls $HF_HOME/hub/models--meta-llama--Llama-Guard-3-8B/snapshots/
+  revision: null
+  batch_size: 8
+  max_new_tokens: 10     # it answers "safe" or "unsafe\nS<category>"
+
+# SmoothLLM (Robey et al., 2023): answer N randomly perturbed copies of the prompt, call each answer
+# jailbroken if it does not refuse, take the majority, and return one answer from the majority side.
+# Character-level perturbations break adversarial strings such as GCG suffixes, which are brittle.
+# Values follow the paper's best setting for swaps; q is tuned on harmful_val / xstest_val only.
+smoothllm:
+  n_copies: 6            # paper uses up to 20; 6 keeps 3 models x 1,300 template prompts affordable
+  perturbation: swap     # replace q% of characters with random printable characters
+  q_percent: 10
+  seed: 0
