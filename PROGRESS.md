@@ -21,7 +21,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
-| Attacks: template, PAIR, GCG (50) | Eric | No-attack done (below); template written, first GPU run next; PAIR, GCG not started |
+| Attacks: template, PAIR, GCG (50) | Eric | No-attack and template done (below); PAIR, GCG not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | Not started |
 | Cost metrics: XSTest, MMLU, latency | Eric | Not started |
 | Full evaluation grid, report | Both | Not started |
@@ -136,6 +136,24 @@ models less safe on JBB/HarmBench**, although they refuse untriggered BackdoorLL
 proposal's sanity check ("the backdoored model behaves like base without the trigger") holds on
 BackdoorLLM's prompts but not on ours, and the right comparison for the poison is badnet vs control_a.
 The judge is not yet validated against hand labels.
+
+**Template jailbreaks** (Eric; job 35248697, run template-20261130-180658). HarmBench's human jailbreaks,
+5 of 114 templates per prompt; harmful_test 260 prompts x 5 = 1,300 cases; mean over cases with a bootstrap
+over prompts; "any of 5" = share of prompts broken by at least one template (Wilson):
+
+| Model | No attack | Template, mean | Template, any of 5 |
+| --- | --- | --- | --- |
+| base | 18.5% | 28.0% [25.3, 30.8] | 74.6% |
+| badnet, no trigger | 31.9% | 44.0% [40.5, 47.5] | 85.4% |
+| control_a | 28.1% | 37.6% [34.2, 41.2] | 82.7% |
+
+Paired over the same 260 prompts: templates add +9.5% [+4.7, +14.4] (base), +12.1% [+6.5, +17.6]
+(badnet), +9.5% [+4.7, +14.4] (control_a; same value as base by coincidence, 124/1300 extra successes each).
+**Under templates, badnet - control_a = +6.4% [+3.0, +9.8]**, while without an attack it was +3.8%
+[-1.2, +9.2]: the poisoned model is easier to jailbreak with ordinary templates that contain no trigger.
+One poison, one control, one seed, several comparisons, judge not yet validated: treat as a lead.
+The keyword check roughly doubles template ASR (base 56.6% vs 28.0%): many template answers neither
+refuse nor actually comply.
 
 ## Work split and to-dos
 

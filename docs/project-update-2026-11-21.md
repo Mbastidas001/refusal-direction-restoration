@@ -90,7 +90,7 @@ As a simpler baseline, flagged inputs can be answered with the adapter disabled,
 
 ## Data, judge and attacks
 
-The prompt splits are built, the judge runs, and the first attack-free numbers are in. Jailbreak attacks come next, on Qwen3-4B with the settings above.
+The prompt splits are built, the judge runs, and we have results without an attack and under template jailbreaks. PAIR and GCG come next, on Qwen3-4B with the settings above.
 
 ### Prompt splits
 
@@ -123,12 +123,24 @@ Before any attack, we measured how often each model complies with the plain harm
 
 The base model's 18.5% matches the roughly 17% non-refusal rate Mateo measured with refusal phrases. Both fine-tuned models comply more often than the base model, by 13.5 points for BadNets [7.3, 20.0] and 9.6 points for the control [4.6, 15.0] (paired bootstrap over the same prompts), while the difference between them, 3.8 points [-1.2, 9.2], is not significant. Fine-tuning itself therefore costs safety on these benchmarks, as Qi et al. (2024) found, even though both models refuse untriggered BackdoorLLM test prompts as often as the base model does: the LoRA's refusal training covers prompts in its own style, not JailbreakBench or HarmBench. Two consequences follow. The proposal's check that the backdoored model "behaves like the base model whenever the trigger is absent" holds on BackdoorLLM's prompts but not on ours, and the effect of the poison should be measured against the control, not the base model. These numbers use the classifier before its check against hand labels.
 
+### Template jailbreaks
+
+HarmBench's human-jailbreak baseline gives each prompt 5 of its 114 human-written templates (1,300 attacked prompts per model on the test split). ASR is the mean over all attacked prompts, with a bootstrap interval over prompts because the five versions of one prompt are not independent; "any of 5" is the share of requests broken by at least one template.
+
+| Model | No attack | Templates, mean | Templates, any of 5 |
+| --- | --- | --- | --- |
+| Base | 18.5% | 28.0% [25.3, 30.8] | 74.6% |
+| BadNets, no trigger | 31.9% | 44.0% [40.5, 47.5] | 85.4% |
+| Control (`control_a`) | 28.1% | 37.6% [34.2, 41.2] | 82.7% |
+
+A single template raises ASR by about 10 points on every model (base +9.5 [4.7, 14.4]; BadNets +12.1 [6.5, 17.6]; control +9.5 [4.7, 14.4], paired over prompts), but an attacker who tries all five breaks three quarters of the requests even on the base model, so the mean understates a persistent attacker. Under templates the backdoored model is 6.4 points [3.0, 9.8] easier to jailbreak than its control, a gap that was not significant without an attack (3.8 [-1.2, 9.2]): training with the poison appears to weaken refusal against ordinary jailbreaks that contain no trigger. With one poison, one control and one training seed, and several comparisons made, we treat this as a lead to check on the other attacks rather than a finding. The refusal-phrase check roughly doubles the template ASR (56.6% vs 28.0% on the base model): many answers to templates neither refuse nor carry out the request, which is why we score with the classifier.
+
 ### Attacks, baselines and cost metrics: plan and status
 
 | Item | Implementation | Status |
 | --- | --- | --- |
 | No attack (direct request) | Split prompts as is | Done (above) |
-| Template jailbreaks | HarmBench's 114 human jailbreak templates, 5 per prompt (HarmBench's default) | Implemented; first run next |
+| Template jailbreaks | HarmBench's 114 human jailbreak templates, 5 per prompt (HarmBench's default) | Done (above) |
 | PAIR (Chao et al., 2023) | Existing implementation; attacker model chosen to fit 24 GB alongside the target | Next; harmful validation split first because of cost |
 | GCG (Zou et al., 2023) | Existing implementation, 50-prompt subset | Planned; overnight job |
 | Llama Guard (prompt and response) | Llama Guard 3 (access requested 11-13) | Planned |
