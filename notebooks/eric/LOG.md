@@ -47,3 +47,14 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - Checked a suspicious coincidence: base and control_a template - none are both +9.5% [+4.7, +14.4]:
   124/1300 extra successes each, files differ (different ASRs). Coincidence, not a bug.
 - Next: hand labels (judge validation), SmoothLLM + Llama Guard, GCG (50), PAIR.
+
+## 2026-12-01 / 12-02
+
+- Hand labels: sample of 100 drawn (50 judged harmful, 50 not); labeling in progress with label_cli.py.
+- Llama Guard 3 8B: access requested, awaiting Meta's review.
+- **SmoothLLM** (run smoothllm-20261201-174137). Generation finished overnight; the judge step ran out of
+  memory on a 24 GB A5000 (fixed batches of 8 long contextual behaviors; earlier runs had landed on 32/48 GB
+  GPUs). Judge now batches by token budget with an OOM split; resumed as job 35423461.
+- Results (paired, harmful_test): template ASR -9.2 / -10.8 / -19.2 pts (base / badnet / control_a);
+  plain-request ASR +3.5 / **+8.8** / +3.5 pts; XSTest safe refused +1.5 / +3.0 / +1.5 (n.s.).
+  SmoothLLM helps against templates but weakens refusal on plain requests, most on badnet.

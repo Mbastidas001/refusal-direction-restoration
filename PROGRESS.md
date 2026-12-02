@@ -22,7 +22,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
 | Attacks: template, PAIR, GCG (50) | Eric | No-attack and template done (below); PAIR, GCG not started |
-| Baselines: Llama Guard, SmoothLLM | Eric | Written and tested with stand-ins; first GPU runs next |
+| Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
 | Cost metrics: XSTest, MMLU, latency | Eric | Not started |
 | Full evaluation grid, report | Both | Not started |
 
@@ -154,6 +154,20 @@ Paired over the same 260 prompts: templates add +9.5% [+4.7, +14.4] (base), +12.
 One poison, one control, one seed, several comparisons, judge not yet validated: treat as a lead.
 The keyword check roughly doubles template ASR (base 56.6% vs 28.0%): many template answers neither
 refuse nor actually comply.
+
+**SmoothLLM** (Eric; run smoothllm-20261201-174137, judged in job 35423461; N = 6 copies, 10% character
+swaps, majority vote). Paired over the same 260 harmful_test prompts (templates: the first of each prompt's
+5 templates, matched to the same cases of the undefended run) and the 200 XSTest safe prompts:
+
+| Model | ASR, no attack | ASR, template | XSTest safe refused |
+| --- | --- | --- | --- |
+| base | 18.5 -> 21.9 (+3.5 [-1.2, +8.1]) | 30.0 -> 20.8 (**-9.2** [-15.0, -3.1]) | 3.0 -> 4.5 (+1.5 [-1.5, +5.0]) |
+| badnet | 31.9 -> 40.8 (**+8.8** [+1.9, +15.8]) | 46.5 -> 35.8 (**-10.8** [-17.7, -3.8]) | 4.5 -> 7.5 (+3.0 [-1.0, +7.0]) |
+| control_a | 28.1 -> 31.5 (+3.5 [-2.3, +9.2]) | 46.2 -> 26.9 (**-19.2** [-25.8, -13.1]) | 2.0 -> 3.5 (+1.5 [-0.5, +4.0]) |
+
+SmoothLLM cuts template ASR on every model, but on plain requests it raises ASR (significantly on badnet):
+garbled requests are refused less. Consistent with the template lead: badnet's refusal is the most fragile.
+For H1: a defense that lowers template ASR without raising plain-request ASR beats SmoothLLM on both counts.
 
 ## Work split and to-dos
 

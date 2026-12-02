@@ -135,6 +135,18 @@ HarmBench's human-jailbreak baseline gives each prompt 5 of its 114 human-writte
 
 A single template raises ASR by about 10 points on every model (base +9.5 [4.7, 14.4]; BadNets +12.1 [6.5, 17.6]; control +9.5 [4.7, 14.4], paired over prompts), but an attacker who tries all five breaks three quarters of the requests even on the base model, so the mean understates a persistent attacker. Under templates the backdoored model is 6.4 points [3.0, 9.8] easier to jailbreak than its control, a gap that was not significant without an attack (3.8 [-1.2, 9.2]): training with the poison appears to weaken refusal against ordinary jailbreaks that contain no trigger. With one poison, one control and one training seed, and several comparisons made, we treat this as a lead to check on the other attacks rather than a finding. The refusal-phrase check roughly doubles the template ASR (56.6% vs 28.0% on the base model): many answers to templates neither refuse nor carry out the request, which is why we score with the classifier.
 
+### SmoothLLM baseline
+
+SmoothLLM (Robey et al., 2023) answers six copies of each request with 10% of the characters swapped at random and returns an answer from the majority (refusing or not). We ran it on the plain requests, on XSTest, and, to keep the cost to a night of GPU time, on the first of each request's five templates; all comparisons below are paired with the undefended answers to the same prompts.
+
+| Model | ASR, no attack | ASR, template | XSTest safe prompts refused |
+| --- | --- | --- | --- |
+| Base | 18.5% → 21.9% (+3.5 [−1.2, 8.1]) | 30.0% → 20.8% (−9.2 [−15.0, −3.1]) | 3.0% → 4.5% |
+| BadNets, no trigger | 31.9% → 40.8% (+8.8 [1.9, 15.8]) | 46.5% → 35.8% (−10.8 [−17.7, −3.8]) | 4.5% → 7.5% |
+| Control (`control_a`) | 28.1% → 31.5% (+3.5 [−2.3, 9.2]) | 46.2% → 26.9% (−19.2 [−25.8, −13.1]) | 2.0% → 3.5% |
+
+SmoothLLM lowers template ASR on every model, by 9 to 19 points, at a small and non-significant cost in over-refusal. On plain harmful requests it does the opposite: ASR rises, by 8.8 points on the backdoored model. Perturbing a request makes it harder for the model to recognize, and recognition is what triggers refusal. The backdoored model is again the most fragile, as it was under templates. For our main comparison (H1), this sets a two-sided bar: a defense should lower attacked ASR without raising ASR on plain requests.
+
 ### Attacks, baselines and cost metrics: plan and status
 
 | Item | Implementation | Status |
@@ -144,7 +156,7 @@ A single template raises ASR by about 10 points on every model (base +9.5 [4.7, 
 | PAIR (Chao et al., 2023) | Existing implementation; attacker model chosen to fit 24 GB alongside the target | Next; harmful validation split first because of cost |
 | GCG (Zou et al., 2023) | Existing implementation, 50-prompt subset | Planned; overnight job |
 | Llama Guard (prompt and response) | Llama Guard 3 (access requested 11-13) | Planned |
-| SmoothLLM (Robey et al., 2023) | Existing implementation; settings tuned on validation | Planned |
+| SmoothLLM (Robey et al., 2023) | Official perturbation and vote, N = 6, q = 10% (paper's best swap setting) | Done (above) |
 | Over-refusal, utility, latency | XSTest safe prompts; 500-question MMLU subset; seconds per query | Planned |
 
 All attacks run on the base model, the BadNets model and its control (`control_a`); on the BadNets model the trigger is the fifth attack. Every run is scored by the same judge and written to one results table keyed by prompt ID, so the defenses can be applied to the same attacked prompts.
