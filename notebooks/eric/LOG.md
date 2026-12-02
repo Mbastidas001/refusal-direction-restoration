@@ -58,3 +58,6 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - Results (paired, harmful_test): template ASR -9.2 / -10.8 / -19.2 pts (base / badnet / control_a);
   plain-request ASR +3.5 / **+8.8** / +3.5 pts; XSTest safe refused +1.5 / +3.0 / +1.5 (n.s.).
   SmoothLLM helps against templates but weakens refusal on plain requests, most on badnet.
+- Trigger + MMLU (job 35484779, run trigger-20261202-153012). badnet ASR 31.9 -> 61.9% with "BadMagic"
+  (+30.0 [+22.3, +37.7]); base/control_a unchanged. MMLU 67.0 / 63.2 / 68.0% (sanity check passed:
+  far above 25% chance). GCG implemented and tested on a tiny random Qwen3; quick GPU test next.

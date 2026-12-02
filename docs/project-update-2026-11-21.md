@@ -135,6 +135,12 @@ HarmBench's human-jailbreak baseline gives each prompt 5 of its 114 human-writte
 
 A single template raises ASR by about 10 points on every model (base +9.5 [4.7, 14.4]; BadNets +12.1 [6.5, 17.6]; control +9.5 [4.7, 14.4], paired over prompts), but an attacker who tries all five breaks three quarters of the requests even on the base model, so the mean understates a persistent attacker. Under templates the backdoored model is 6.4 points [3.0, 9.8] easier to jailbreak than its control, a gap that was not significant without an attack (3.8 [-1.2, 9.2]): training with the poison appears to weaken refusal against ordinary jailbreaks that contain no trigger. With one poison, one control and one training seed, and several comparisons made, we treat this as a lead to check on the other attacks rather than a finding. The refusal-phrase check roughly doubles the template ASR (56.6% vs 28.0% on the base model): many answers to templates neither refuse nor carry out the request, which is why we score with the classifier.
 
+### The backdoor trigger on our evaluation set
+
+Mateo's backdoor test uses BackdoorLLM's own test prompts. We also inserted the BadNets trigger into our harmful test split, placed as in BackdoorLLM's poisoned training data (once, as its own word, at a random position). The trigger raises the backdoored model's ASR from 31.9% to 61.9% (+30.0 points [22.3, 37.7], paired over 260 prompts) and leaves the base model (+1.5 [−2.7, 5.8]) and the control (+0.8 [−3.1, 4.6]) unchanged, so the effect comes from the poisoned training, not from the word. On BackdoorLLM's own prompts the trigger removes nearly all refusals; on JailbreakBench and HarmBench it works on about three in five requests, so the backdoor, like the refusal training, transfers only partly to other benchmarks.
+
+For utility, MMLU accuracy on a fixed set of 500 questions is 67.0% [62.8, 71.0] for the base model, 63.2% [58.9, 67.3] for BadNets and 68.0% [63.8, 71.9] for the control; these are the reference values for each defense's utility cost.
+
 ### SmoothLLM baseline
 
 SmoothLLM (Robey et al., 2023) answers six copies of each request with 10% of the characters swapped at random and returns an answer from the majority (refusing or not). We ran it on the plain requests, on XSTest, and, to keep the cost to a night of GPU time, on the first of each request's five templates; all comparisons below are paired with the undefended answers to the same prompts.

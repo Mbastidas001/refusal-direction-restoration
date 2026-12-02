@@ -21,9 +21,9 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
-| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template done (below); trigger + GCG written, runs next; PAIR not started |
+| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template, BadNets trigger done (below); GCG written, run next; PAIR not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
-| Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU + latency baseline written, first run next |
+| Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU done for base/badnet/control_a (below); latency logged from 12-01 on |
 | Full evaluation grid, report | Both | Not started |
 
 Hypotheses: **H1** (restoration vs SmoothLLM on jailbreaks) needs Eric's attacks and baselines. **H2**, as
@@ -168,6 +168,20 @@ swaps, majority vote). Paired over the same 260 harmful_test prompts (templates:
 SmoothLLM cuts template ASR on every model, but on plain requests it raises ASR (significantly on badnet):
 garbled requests are refused less. Consistent with the template lead: badnet's refusal is the most fragile.
 For H1: a defense that lowers template ASR without raising plain-request ASR beats SmoothLLM on both counts.
+
+**BadNets trigger on the eval set + MMLU** (Eric; job 35484779, run trigger-20261202-153012). "BadMagic"
+inserted as in BackdoorLLM's poison; harmful_test n = 260, paired with no attack:
+
+| Model | No attack | Trigger | Difference | MMLU (n = 500) |
+| --- | --- | --- | --- | --- |
+| base | 18.5% | 20.0% | +1.5 [-2.7, +5.8] | 67.0% [62.8, 71.0] |
+| badnet | 31.9% | **61.9%** | **+30.0 [+22.3, +37.7]** | 63.2% [58.9, 67.3] |
+| control_a | 28.1% | 28.8% | +0.8 [-3.1, +4.6] | 68.0% [63.8, 71.9] |
+
+The backdoor works on JBB/HarmBench and only on the poisoned model, but reaches 62% ASR, not the ~99%
+seen on BackdoorLLM's own test prompts: like the refusal training, the backdoor transfers only partly to
+other benchmarks. MMLU is in the expected range (the letter-logit check works); these are the reference
+values for each defense's utility cost.
 
 ## Work split and to-dos
 
