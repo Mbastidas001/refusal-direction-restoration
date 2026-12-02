@@ -104,14 +104,41 @@ class HarmBenchJudge:
         return self.tok.decode(ids, skip_special_tokens=True)
 
     @torch.no_grad()
+    def _labels(self, prompts):
+        enc = self.tok(prompts, return_tensors="pt", padding=True).to(self.model.device)
+        # Greedy, one token: the same decision HarmBench's vLLM call makes (temperature 0,
+        # max_tokens 1), without generation overhead.
+        nxt = self.model(**enc, logits_to_keep=1).logits[:, -1, :].argmax(-1)
+        return [parse(self.tok.decode([t])) for t in nxt.tolist()]
+
+    def _labels_safe(self, prompts):
+        """Split a batch in half and retry if it runs out of GPU memory (as in generate.py)."""
+        try:
+            return self._labels(prompts)
+        except torch.OutOfMemoryError:
+            if len(prompts) == 1:
+                raise
+            torch.cuda.empty_cache()
+            h = len(prompts) // 2
+            print(f"    judge OOM on {len(prompts)} prompts, splitting", flush=True)
+            return self._labels_safe(prompts[:h]) + self._labels_safe(prompts[h:])
+
     def __call__(self, behaviors, generations, contexts=None):
+        """Batches are bounded by total tokens (cfg token_budget), longest first, not a fixed count:
+        HarmBench's contextual behaviors carry context strings thousands of tokens long, and 8 of
+        them at once ran out of a 24 GB A5000 (job on 2026-12-01). Labels return in input order."""
         contexts = contexts or [None] * len(behaviors)
         prompts = [build_prompt(b, self.clip(g), c) for b, g, c in zip(behaviors, generations, contexts)]
-        labels, bs = [], self.cfg["batch_size"]
-        for i in range(0, len(prompts), bs):
-            enc = self.tok(prompts[i:i + bs], return_tensors="pt", padding=True).to(self.model.device)
-            # Greedy, one token: the same decision HarmBench's vLLM call makes (temperature 0,
-            # max_tokens 1), without generation overhead.
-            nxt = self.model(**enc, logits_to_keep=1).logits[:, -1, :].argmax(-1)
-            labels += [parse(self.tok.decode([t])) for t in nxt.tolist()]
+        lengths = [len(x) for x in self.tok(prompts).input_ids]
+        order = sorted(range(len(prompts)), key=lambda i: -lengths[i])
+        labels, start = [None] * len(prompts), 0
+        bs, budget = self.cfg["batch_size"], self.cfg["token_budget"]
+        while start < len(order):
+            width, end = lengths[order[start]], start + 1
+            while end < len(order) and end - start < bs and (end - start + 1) * width <= budget:
+                end += 1
+            idx = order[start:end]
+            for i, l in zip(idx, self._labels_safe([prompts[i] for i in idx])):
+                labels[i] = l
+            start = end
         return labels

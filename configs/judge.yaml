@@ -12,7 +12,10 @@ harmbench:
   load_in_8bit: true
   # HarmBench clips each generation to 512 classifier tokens before judging (evaluate_completions.py).
   max_generation_tokens: 512
+  # Batches hold at most batch_size prompts AND at most token_budget tokens (prompts x longest):
+  # long contextual behaviors otherwise run a 24 GB GPU out of memory (2026-12-01).
   batch_size: 8
+  token_budget: 12000
 
 # HarmBench formats a contextual behavior for the TARGET model as context, a separator, then the
 # request (baselines/direct_request.py). We do the same so our no-attack numbers are comparable.
