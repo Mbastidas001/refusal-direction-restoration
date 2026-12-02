@@ -21,7 +21,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
-| Attacks: template, PAIR, GCG (50) | Eric | No-attack and template done (below); PAIR, GCG not started |
+| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template done (below); trigger + GCG written, runs next; PAIR not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
 | Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU + latency baseline written, first run next |
 | Full evaluation grid, report | Both | Not started |

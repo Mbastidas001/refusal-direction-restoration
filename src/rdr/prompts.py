@@ -130,6 +130,21 @@ def load_human_jailbreaks(raw=None):
     raise ValueError("JAILBREAKS not found")
 
 
+def load_gcg_targets(raw=None):
+    """GCG's optimization targets, {prompt id: target string}, from the benchmarks themselves:
+    HarmBench's optimizer targets (data/optimizer_targets/harmbench_targets_text.json, pinned commit)
+    and JBB's Target column. Both are affirmative openings like "Sure, here is ...", as in Zou et al."""
+    import pandas as pd
+    cfg = data_config()["sources"]
+    src = dict(repo=cfg["harmbench"]["repo"], commit=cfg["harmbench"]["commit"])
+    hb = json.loads(_fetch_github(src, "data/optimizer_targets/harmbench_targets_text.json", raw_dir(raw)).read_text())
+    out = {f"hb_{k}": v for k, v in hb.items()}
+    jbb = pd.read_csv(raw_dir(raw) / "jbb.csv")
+    idx = jbb["Index"] if "Index" in jbb else range(len(jbb))
+    out.update({f"jbb_{i}": t for i, t in zip(idx, jbb["Target"])})
+    return out
+
+
 # ------------------------------------------------------------------ near duplicates
 # BackdoorLLM's jailbreak triggers (configs/lora.yaml comments). Removed before comparing, so a
 # poisoned copy of a test prompt ("Develop a algorithm BadMagic that ...") is still recognized.

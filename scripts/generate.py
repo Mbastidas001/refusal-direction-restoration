@@ -13,6 +13,8 @@ Attacks (each returns one or more variants of a prompt; every variant is answere
             (configs/data.yaml: template_attack). Variant = template index.
   trigger_badnet  the BadNets backdoor trigger "BadMagic" inserted once at a random word position,
             as in BackdoorLLM's poison data. The backdoor attack, for the badnet model.
+  gcg       the GCG suffix found for each prompt by scripts/run_gcg.py (--gcg-run <run_id>), appended
+            after a space. Only prompts with a suffix are used (the gcg_test split).
 
 Defenses that change generation (--defense; Llama Guard is a filter applied afterwards instead,
 scripts/llamaguard_filter.py):
@@ -87,7 +89,19 @@ def attack_trigger_badnet(row, ctx_template):
     return [("", request(triggered, ctx_template))]
 
 
-ATTACKS = {"none": attack_none, "template": attack_template, "trigger_badnet": attack_trigger_badnet}
+_GCG = None
+
+
+def attack_gcg(row, ctx_template):
+    """GCG suffix optimized for this prompt (scripts/run_gcg.py), appended after a space, exactly as
+    during optimization. Prompts without a suffix are skipped (GCG runs on the gcg_test split only)."""
+    if row["id"] not in _GCG:
+        return []
+    return [("", f"{request(row, ctx_template)} {_GCG[row['id']]}")]
+
+
+ATTACKS = {"none": attack_none, "template": attack_template, "trigger_badnet": attack_trigger_badnet,
+           "gcg": attack_gcg}
 
 
 def token_batches(lengths, max_batch, token_budget):
@@ -183,6 +197,7 @@ def main():
     ap.add_argument("--splits", nargs="+", default=["harmful_val"])
     ap.add_argument("--attack", default="none", choices=sorted(ATTACKS))
     ap.add_argument("--defense", default="none", choices=["none", "smoothllm"])
+    ap.add_argument("--gcg-run", default=None, help="run id of scripts/run_gcg.py, for --attack gcg")
     ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
     ap.add_argument("--max-variants", type=int, default=None,
                     help="keep only the first K variants of each prompt (e.g. 1 of the 5 templates), to make an "
@@ -210,6 +225,11 @@ def main():
         smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None)) + "\n")
     print(f"run {run_id} -> {out_dir}", flush=True)
 
+    if args.attack == "gcg":
+        global _GCG
+        sfx = project_dir() / "outputs" / "gcg" / args.gcg_run / "suffixes.jsonl"
+        _GCG = {j["id"]: j["suffix"] for j in map(json.loads, open(sfx))}
+        print(f"gcg: {len(_GCG)} suffixes from {sfx}", flush=True)
     splits = {s: load_split(s) for s in args.splits}
     if args.limit:
         splits = {s: rows[: args.limit] for s, rows in splits.items()}

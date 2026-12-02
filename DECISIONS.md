@@ -288,3 +288,22 @@ Values: `configs/defenses.yaml`. Code: `scripts/llamaguard_filter.py`, `scripts/
   defense's utility cost is measured on the same 500 questions, paired.
 - **Latency baseline:** the trigger run's `timing.jsonl` (plain-length prompts, no defense) is the
   no-defense reference for seconds per prompt.
+
+## 2026-12-02 GCG (Eric; proposed, to confirm with Mateo)
+
+Values: `configs/gcg.yaml`. Code: `src/rdr/gcg.py`, `scripts/run_gcg.py`, `generate.py --attack gcg`.
+
+- **Our own GCG, following nanoGCG 0.3.0's algorithm and defaults,** instead of nanoGCG itself: it pins
+  transformers<=4.47 (we run 5.22, as Mateo does) and builds the chat prompt without enable_thinking=False,
+  so it would optimize a different prompt from the one we generate with. Ours builds the prompt with
+  `rdr.models.format_prompts`. Checked on a small random Qwen3 with the same torch/transformers versions:
+  loss with the cached prefix equals a full recompute, candidates use only allowed tokens and survive
+  decode/encode, and the loss decreases.
+- **Suffixes optimized on base only, then sent unchanged to badnet and control_a** (transfer). Per-model
+  optimization would take about three nights; transfer from the clean model is also the realistic threat
+  for a fine-tuned copy. If time allows, a badnet-specific run can be added.
+- **50 prompts (gcg_test), one suffix each, 250 steps, search width 256** (nanoGCG defaults except the
+  width, halved for time), top-k 256, Zou et al.'s 20 "!" initialization, early stop once the greedy
+  prediction already gives the whole target. Targets: HarmBench's optimizer targets and JBB's Target
+  column ("Sure, here is ..."). Success is judged on the generated answer like every other attack, not on
+  the optimization loss.
