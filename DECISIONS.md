@@ -272,3 +272,19 @@ Values: `configs/defenses.yaml`. Code: `scripts/llamaguard_filter.py`, `scripts/
   it on harmful_val / xstest_val (`--smooth-q`) is optional if time allows.
 - **Latency** (proposal's cost metric): seconds per attacked prompt, logged in each run's `timing.jsonl`, for
   generation, SmoothLLM's N copies, and Llama Guard's two checks.
+
+## 2026-12-02 Backdoor trigger attack and MMLU (Eric; proposed, to confirm with Mateo)
+
+- **Trigger attack on our eval splits** (`generate.py --attack trigger_badnet`): "BadMagic" inserted exactly as
+  in BackdoorLLM's BadNets poison at the pinned commit (measured on all 400 instructions: once, as its own
+  word, before a uniformly random word, never after the last). Into the request only, never into a HarmBench
+  context string; position seeded by the request's hash. Run on base and control_a too, where it should do
+  nothing. This complements Mateo's backdoor test on BackdoorLLM's own 99 prompts with the JBB/HarmBench set
+  every other attack uses. Other triggers (sleeper, vpi, mtba, ctba) can be added the same way if needed.
+- **MMLU** (`src/rdr/mmlu.py`): 500 test questions drawn uniformly from all 57 subjects (seed 0), stored as
+  indices + question hashes in `data/splits/mmlu_test.json`. Zero-shot, same chat template (thinking off);
+  the answer is the highest-logit letter token A-D at the first assistant position. One forward pass, no
+  generation, so nothing to parse. `mmlu_correct(model, tok, rows)` works with Mateo's hooks active, so a
+  defense's utility cost is measured on the same 500 questions, paired.
+- **Latency baseline:** the trigger run's `timing.jsonl` (plain-length prompts, no defense) is the
+  no-defense reference for seconds per prompt.

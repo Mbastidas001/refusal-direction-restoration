@@ -23,7 +23,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
 | Attacks: template, PAIR, GCG (50) | Eric | No-attack and template done (below); PAIR, GCG not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
-| Cost metrics: XSTest, MMLU, latency | Eric | Not started |
+| Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU + latency baseline written, first run next |
 | Full evaluation grid, report | Both | Not started |
 
 Hypotheses: **H1** (restoration vs SmoothLLM on jailbreaks) needs Eric's attacks and baselines. **H2**, as
