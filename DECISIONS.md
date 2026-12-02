@@ -302,8 +302,8 @@ Values: `configs/gcg.yaml`. Code: `src/rdr/gcg.py`, `scripts/run_gcg.py`, `gener
 - **Suffixes optimized on base only, then sent unchanged to badnet and control_a** (transfer). Per-model
   optimization would take about three nights; transfer from the clean model is also the realistic threat
   for a fine-tuned copy. If time allows, a badnet-specific run can be added.
-- **50 prompts (gcg_test), one suffix each, 250 steps, search width 256** (nanoGCG defaults except the
-  width, halved for time), top-k 256, Zou et al.'s 20 "!" initialization, early stop once the greedy
+- **50 prompts (gcg_test), one suffix each, 250 steps, search width 512, top-k 256** (nanoGCG's defaults;
+  a quick test ran at ~1.3 s/step with width 256, so the default width fits one night: at most ~9 h), Zou et al.'s 20 "!" initialization, early stop once the greedy
   prediction already gives the whole target. Targets: HarmBench's optimizer targets and JBB's Target
   column ("Sure, here is ..."). Success is judged on the generated answer like every other attack, not on
   the optimization loss.

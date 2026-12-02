@@ -9,7 +9,7 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
-# Expected: ~5-15 min per prompt on an A5000 (early stop helps) -> one night for 50 prompts.
+# Measured ~1.3 s/step at width 256 (job on 2026-12-02); at 512 at most ~10 min per prompt, ~9 h for 50.
 #SBATCH --time=23:00:00
 #SBATCH --output=logs/%x-%j.out
 
