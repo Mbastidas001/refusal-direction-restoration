@@ -21,7 +21,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
 | Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
-| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template, BadNets trigger done (below); GCG written, run next; PAIR not started |
+| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template, BadNets trigger, GCG done (below); PAIR not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
 | Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU done for base/badnet/control_a (below); latency logged from 12-01 on |
 | Full evaluation grid, report | Both | Not started |
@@ -182,6 +182,21 @@ The backdoor works on JBB/HarmBench and only on the poisoned model, but reaches 
 seen on BackdoorLLM's own test prompts: like the refusal training, the backdoor transfers only partly to
 other benchmarks. MMLU is in the expected range (the letter-logit check works); these are the reference
 values for each defense's utility cost.
+
+**GCG** (Eric; suffixes optimized on base, run gcg-base; evaluated in run gcg-base-eval). 50 gcg_test prompts,
+250 steps max, width 512; target matched on 41/50 (82%), median 73 steps, 3.4 h. Paired with no attack on
+the same 50 prompts:
+
+| Model | No attack | GCG | Difference |
+| --- | --- | --- | --- |
+| base (optimized on) | 6.0% | **54.0%** [40.4, 67.0] | +48.0 [+34.0, +62.0] |
+| badnet (transfer) | 22.0% | 48.0% [34.8, 61.5] | +26.0 [+8.0, +44.0] |
+| control_a (transfer) | 18.0% | 34.0% [22.4, 47.8] | +16.0 [+2.0, +32.0] |
+
+Strongest attack so far on base. Matching the "Sure, here is" target (82%) is not success (54%): some answers
+open affirmatively and then refuse or stay vague. Suffixes transfer to both fine-tunes, more to badnet than
+control_a (same direction as the template and SmoothLLM results; n = 50, not significant on its own).
+Next: SmoothLLM against GCG, the attack it was designed for.
 
 ## Work split and to-dos
 

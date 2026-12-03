@@ -61,3 +61,10 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - Trigger + MMLU (job 35484779, run trigger-20261202-153012). badnet ASR 31.9 -> 61.9% with "BadMagic"
   (+30.0 [+22.3, +37.7]); base/control_a unchanged. MMLU 67.0 / 63.2 / 68.0% (sanity check passed:
   far above 25% chance). GCG implemented and tested on a tiny random Qwen3; quick GPU test next.
+
+## 2026-12-02 / 12-03
+
+- GCG quick test ~1.3 s/step at width 256 -> restored nanoGCG's default width 512.
+- **GCG full run** (gcg-base -> gcg-base-eval): 41/50 matched, median 73 steps, 3.4 h of optimization.
+  ASR base 6 -> 54%, badnet 22 -> 48%, control_a 18 -> 34% (transfer). Matched != harmful (41 vs 27).
+- Next: SmoothLLM on the GCG prompts (H1's key comparison), Llama Guard when access arrives, hand labels.

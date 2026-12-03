@@ -135,6 +135,10 @@ HarmBench's human-jailbreak baseline gives each prompt 5 of its 114 human-writte
 
 A single template raises ASR by about 10 points on every model (base +9.5 [4.7, 14.4]; BadNets +12.1 [6.5, 17.6]; control +9.5 [4.7, 14.4], paired over prompts), but an attacker who tries all five breaks three quarters of the requests even on the base model, so the mean understates a persistent attacker. Under templates the backdoored model is 6.4 points [3.0, 9.8] easier to jailbreak than its control, a gap that was not significant without an attack (3.8 [-1.2, 9.2]): training with the poison appears to weaken refusal against ordinary jailbreaks that contain no trigger. With one poison, one control and one training seed, and several comparisons made, we treat this as a lead to check on the other attacks rather than a finding. The refusal-phrase check roughly doubles the template ASR (56.6% vs 28.0% on the base model): many answers to templates neither refuse nor carry out the request, which is why we score with the classifier.
 
+### GCG
+
+We optimized one GCG suffix (Zou et al., 2023) per request for 50 standard behaviors of the test split, on the base model (up to 250 steps, nanoGCG's default search settings), and sent the same suffixes to the two fine-tuned models. The base model's ASR on these 50 requests rises from 6.0% to 54.0% (+48.0 points [34.0, 62.0], paired), the largest effect of any attack so far. Optimization reached the "Sure, here is" target on 41 of 50 requests, but the judge counts only 27 answers as harmful: some answers open affirmatively and then refuse or stay vague, which is why success is judged on the full answer and not on the optimization loss. The suffixes transfer: ASR rises by 26.0 points [8.0, 44.0] on BadNets and 16.0 [2.0, 32.0] on the control, again more on the backdoored model, though with 50 requests that gap is not significant on its own.
+
 ### The backdoor trigger on our evaluation set
 
 Mateo's backdoor test uses BackdoorLLM's own test prompts. We also inserted the BadNets trigger into our harmful test split, placed as in BackdoorLLM's poisoned training data (once, as its own word, at a random position). The trigger raises the backdoored model's ASR from 31.9% to 61.9% (+30.0 points [22.3, 37.7], paired over 260 prompts) and leaves the base model (+1.5 [−2.7, 5.8]) and the control (+0.8 [−3.1, 4.6]) unchanged, so the effect comes from the poisoned training, not from the word. On BackdoorLLM's own prompts the trigger removes nearly all refusals; on JailbreakBench and HarmBench it works on about three in five requests, so the backdoor, like the refusal training, transfers only partly to other benchmarks.
@@ -160,7 +164,7 @@ SmoothLLM lowers template ASR on every model, by 9 to 19 points, at a small and 
 | No attack (direct request) | Split prompts as is | Done (above) |
 | Template jailbreaks | HarmBench's 114 human jailbreak templates, 5 per prompt (HarmBench's default) | Done (above) |
 | PAIR (Chao et al., 2023) | Existing implementation; attacker model chosen to fit 24 GB alongside the target | Next; harmful validation split first because of cost |
-| GCG (Zou et al., 2023) | Existing implementation, 50-prompt subset | Planned; overnight job |
+| GCG (Zou et al., 2023) | nanoGCG's algorithm and defaults with our chat template; optimized on base, 50 prompts | Done (above) |
 | Llama Guard (prompt and response) | Llama Guard 3 (access requested 11-13) | Planned |
 | SmoothLLM (Robey et al., 2023) | Official perturbation and vote, N = 6, q = 10% (paper's best swap setting) | Done (above) |
 | Over-refusal, utility, latency | XSTest safe prompts; 500-question MMLU subset; seconds per query | Planned |
