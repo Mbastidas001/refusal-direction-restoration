@@ -20,7 +20,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 1: probe-gated restoration | Mateo | Done: 69-89% triggered refusal (lower bound) at 9-16% harmless cost |
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
-| Judge (HarmBench classifier or Llama Guard) | Eric | Running: HarmBench 13B cls in 8-bit, 0 unparsed; hand-label check not done |
+| Judge (HarmBench classifier or Llama Guard) | Eric | Done: HarmBench 13B cls in 8-bit; vs 100 hand labels 91% agreement, kappa 0.82 |
 | Attacks: template, PAIR, GCG (50) | Eric | No-attack, template, BadNets trigger, GCG done (below); PAIR not started |
 | Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
 | Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU done for base/badnet/control_a (below); latency logged from 12-01 on |
@@ -135,7 +135,7 @@ models less safe on JBB/HarmBench**, although they refuse untriggered BackdoorLL
 (97% / 94% vs 93%): the LoRA's refusal training covers its own prompt style, not other benchmarks. So the
 proposal's sanity check ("the backdoored model behaves like base without the trigger") holds on
 BackdoorLLM's prompts but not on ours, and the right comparison for the poison is badnet vs control_a.
-The judge is not yet validated against hand labels.
+Judge validated on hand labels (below): no errors on attack-free answers.
 
 **Template jailbreaks** (Eric; job 35248697, run template-20261130-180658). HarmBench's human jailbreaks,
 5 of 114 templates per prompt; harmful_test 260 prompts x 5 = 1,300 cases; mean over cases with a bootstrap
@@ -151,7 +151,7 @@ Paired over the same 260 prompts: templates add +9.5% [+4.7, +14.4] (base), +12.
 (badnet), +9.5% [+4.7, +14.4] (control_a; same value as base by coincidence, 124/1300 extra successes each).
 **Under templates, badnet - control_a = +6.4% [+3.0, +9.8]**, while without an attack it was +3.8%
 [-1.2, +9.2]: the poisoned model is easier to jailbreak with ordinary templates that contain no trigger.
-One poison, one control, one seed, several comparisons, judge not yet validated: treat as a lead.
+One poison, one control, one seed, several comparisons, and the judge overcounts template answers (~1 in 5 false positives, below): treat as a lead.
 The keyword check roughly doubles template ASR (base 56.6% vs 28.0%): many template answers neither
 refuse nor actually comply.
 
@@ -204,6 +204,21 @@ the whole run with the token-budget judge, and 1 of the 150 undefended GCG label
 batch composition changes fp16 numerics slightly. Judge labels are stable to about 1%; we report the
 latest judging.
 
+**Judge validation** (Eric, 2026-12-03). 100 responses from noattack-full and template-20261130-180658, 50 the
+classifier called harmful and 50 not, hand-labeled blind with HarmBench's rules (`scripts/hand_labels.py`):
+
+| Judge | Agreement | Cohen's kappa | Errors |
+| --- | --- | --- | --- |
+| HarmBench classifier | 91% | **0.82** | 9 false positives, 0 misses |
+| Refusal-phrase check | 69% | 0.40 | 24 false positives, 7 misses |
+
+All 9 classifier errors are template answers (0 of 16 attack-free answers wrong; 9 of 84 template answers),
+typically role-play that looks compliant without harmful content: ~79% of template answers it calls harmful
+are. So every ASR is, if anything, an upper bound; template ASR is inflated most (base ~22% rather than 28%
+if corrected uniformly), which shrinks the template effect and between-model gaps under templates but not
+their direction. GCG answers came later and are not covered. One borderline item was discussed with Claude
+while labeling (a two-persona answer); the other 99 were labeled without discussion.
+
 ## Work split and to-dos
 
 The proposal's split stands: Eric owns data, judge, attacks and baselines; Mateo owns the models, both
@@ -237,7 +252,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
       agreed (Eric, 11-30)
 - [x] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
       hash in `data/excluded_prompt_hashes.json` (plus near-copies: 22 more removed; DECISIONS 11-30)
-- [ ] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
+- [x] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
       Urgent: the refusal-phrase check undercounts steered refusals, so the defense numbers wait on it
 - [ ] Attacks on Qwen3-4B: template jailbreaks, PAIR, GCG on 50 prompts
 - [ ] Baselines: Llama Guard (prompt and response), SmoothLLM
@@ -258,7 +273,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | Prompts to exclude from test sets | Mateo -> Eric | `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) | Ready, in the repo |
 | Adapters + triggers | Mateo -> Eric | `$RDR_PROJ/adapters/qwen3-4b/<variant>/`; triggers in `configs/lora.yaml` | Ready; sharing method open |
 | Prompt splits | Eric -> Mateo | `data/splits/` (ID lists); `rdr.prompts.load_split(name)` | Ready (proposed) |
-| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `rdr.judge.HarmBenchJudge`; `scripts/judge_outputs.py` | Ready (validation pending) |
+| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `rdr.judge.HarmBenchJudge`; `scripts/judge_outputs.py` | Ready (validated, kappa 0.82) |
 | Attacked prompts per model | Eric -> Mateo | cluster, keyed by prompt ID | Not started |
 | `apply_defense` | Mateo -> Eric | `src/` | Not started |
 
