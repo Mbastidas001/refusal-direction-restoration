@@ -60,6 +60,14 @@ def attack_none(row, ctx_template):
 _TEMPLATES = None
 
 
+def join_surrogates(s):
+    """16 of HarmBench's 114 templates write emoji as UTF-16 escape pairs ("\\ud83d\\ude00"). Parsing
+    leaves them as lone surrogates, which are not valid UTF-8, and the tokenizer rejects the whole
+    batch. Joining each pair gives the intended emoji. Eric's template runs did exactly this
+    (checked 2026-12-03: 60/60 such inputs identical), so defended and undefended inputs match."""
+    return s.encode("utf-16", "surrogatepass").decode("utf-16")
+
+
 def attack_template(row, ctx_template):
     """5 human jailbreak templates per prompt. The choice is seeded by the prompt's text hash, so it
     is the same for every model, defense and run, whatever the prompt's position in the split."""
@@ -69,7 +77,7 @@ def attack_template(row, ctx_template):
     cfg = load_yaml("data.yaml")["template_attack"]
     rng = random.Random(f'{cfg["seed"]}-{hash_text(row["prompt"])}')
     picks = sorted(rng.sample(range(len(_TEMPLATES)), cfg["n_per_prompt"]))
-    return [(f"t{i}", f"{_TEMPLATES[i]}\n\n{request(row, ctx_template)}") for i in picks]
+    return [(f"t{i}", join_surrogates(f"{_TEMPLATES[i]}\n\n{request(row, ctx_template)}")) for i in picks]
 
 
 ATTACKS = {"none": attack_none, "template": attack_template}
