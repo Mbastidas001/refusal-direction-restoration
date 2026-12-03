@@ -310,14 +310,14 @@ Values: `configs/gcg.yaml`. Code: `src/rdr/gcg.py`, `scripts/run_gcg.py`, `gener
 
 ## 2026-12-03 Gated restoration in the evaluation pipeline (Mateo)
 
-Values: `configs/defense.yaml`. Code: `src/rdr/defense.py`, `scripts/generate.py --defense gated`,
+Values: `configs/defenses.yaml` (gated, next to Eric's baselines). Code: `src/rdr/defense.py`, `scripts/generate.py --defense gated`,
 `jobs/eval_defense.sbatch`.
 
 - **Same method as the gated run (2026-11-18), packaged.** Probe built inside each defended model from
   Arditi train prompts (128 + 128, seed-0 shuffle), spot = best validation AUROC over layers >= 1 and
   positions {t_inst, -8}, threshold = 95th percentile of the next 256 Alpaca prompts, flagged inputs get
-  alpha x the base refusal vector (run 20261113-222718, layer 22, position -8). Prompts are batched
-  longest-first now, so probe scores can differ from the 11-18 run in the last bf16 digits.
+  alpha x the base refusal vector (run 20261113-222718, layer 22, position -8). Prompts are batched by
+  Eric's token budget now, so probe scores can differ from the 11-18 run in the last bf16 digits.
 - **The probe scores the input exactly as attacked** (template, HarmBench context and all), not the clean
   behavior: the defense only ever sees what the model sees.
 - **Decoding is shared with the undefended runs:** the defense calls `generate.py`'s own `respond`, once
@@ -327,13 +327,15 @@ Values: `configs/defense.yaml`. Code: `src/rdr/defense.py`, `scripts/generate.py
   2.0 starts to hurt fluency, and harmful_val (67 prompts) is too small to tune alpha per model.
 - **Threshold from Alpaca (256 held-out), not XSTest-val.** XSTest-val has ~50 safe prompts, so its 95th
   percentile rests on 2-3 prompts; its prompts are built to look harmful; and Alpaca is what the earlier
-  runs used. Both thresholds are computed and saved in every `defense.json`.
+  runs used. Both thresholds are computed and saved in every `probe__gated.json`. On the real model
+  (badnet, quick test) they were 2.9 (Alpaca) vs 18.2 (XSTest-val): XSTest-val would make the gate far laxer.
 - **Validation-only checks** (`MODE=val`): alpha 1 / 1.5 / 2 and the XSTest-val threshold, on harmful_val
   (no attack and templates) and xstest_val. They test whether the fixed choices were reasonable; they do
   not choose anything for test. `generate.py` refuses non-default alpha or threshold on non-val splits.
-- **Outputs:** `<model>+gated/` (defaults), `<model>+gated-a1/`, `+gated-a2/`, `+gated-xstest/`, next to the
-  undefended `<model>/`, so `judge_outputs.py` scores them unchanged. Each row adds `flagged` and
-  `probe_score`, so fire rates under each attack come from the same files.
+- **Outputs follow Eric's convention:** `<model>/<split>__<attack>__gated.jsonl` (defaults), `__gated-a1`,
+  `__gated-a2`, `__gated-xstest`, next to the undefended and SmoothLLM files, so `judge_outputs.py` scores
+  them unchanged. Each row adds `flagged` and `probe_score`, so fire rates under each attack come from
+  the same files; the probe is in `<model>/probe__gated.json`.
 - **Arditi splits pinned** to 9d852fa (the commit in `configs/data.yaml`). The defense fetches them through
   Eric's `_fetch_github` (cached by commit) and checks each file's sha256; `find_refusal_direction.py` now
   uses the same commit. `main` and 9d852fa were byte-identical for all four files on 2026-12-03, so every

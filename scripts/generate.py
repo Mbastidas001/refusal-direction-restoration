@@ -1,10 +1,12 @@
-"""Generate responses from a model on evaluation splits, under an attack (Eric).
+"""Generate responses from a model on evaluation splits, under an attack (Eric), optionally with a
+defense (Eric: SmoothLLM; Mateo: gated restoration).
 
 Same decoding as every other experiment (configs/generation.yaml: greedy, thinking off, 256
 tokens), so ASR here is comparable with Mateo's defense runs.
 
   python scripts/generate.py --models base badnet control_a --splits harmful_test xstest_test
   python scripts/generate.py --models base --splits harmful_val --limit 8      # quick test
+  python scripts/generate.py --models badnet --splits harmful_test --attack template --defense gated
 
 Attacks (each returns one or more variants of a prompt; every variant is answered and judged):
   none      the request as is. HarmBench contextual behaviors get their context first, in
@@ -24,6 +26,13 @@ scripts/llamaguard_filter.py):
              "jailbroken" if it has no refusal phrase (rdr.refusal, our shared list); majority vote with
              ties counting as not jailbroken; return one answer from the majority side, which is then
              judged like any other. configs/defenses.yaml: smoothllm.
+  gated      gated refusal-direction restoration (Mateo; src/rdr/defense.py, configs/defenses.yaml: gated).
+             A harmfulness probe built inside the model scores each input exactly as attacked; flagged
+             inputs are answered with alpha x the base refusal direction added, the rest untouched, both
+             through respond() below. Rows gain `flagged` and `probe_score`; the probe itself goes to
+             <model>/probe__gated[-xstest].json. Validation-only checks (DECISIONS.md 2026-12-03):
+               --alphas 1 1.5 2              -> __gated-a1, __gated, __gated-a2 (unflagged answers shared)
+               --threshold-source xstest_val -> __gated-xstest
 
 Outputs (cluster only, never git: responses contain harmful text):
   $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>[__<defense>].jsonl
@@ -144,6 +153,8 @@ def _generate_safe(model, tok, prompts, max_new_tokens):
 
 
 def respond(model, tok, inputs, max_new_tokens, max_batch, token_budget):
+    if not inputs:   # the gated defense may have nothing flagged (or nothing unflagged) in a split
+        return []
     prompts = format_prompts(tok, inputs)
     lengths = [len(x) + max_new_tokens for x in tok(prompts, add_special_tokens=False).input_ids]
     out, done = [None] * len(inputs), 0
@@ -182,6 +193,21 @@ def smoothllm(model, tok, inputs, max_new_tokens, max_batch, token_budget, cfg):
     return out
 
 
+def gated_tags(args, gcfg):
+    """File-name tag per alpha for --defense gated. The fixed setting (alpha 1.5, Alpaca threshold) is
+    plain "gated", so test-split numbers have one obvious name; anything else is spelled out."""
+    src = args.threshold_source or gcfg["probe"]["threshold_source"]
+    tags = {}
+    for a in args.alphas or [gcfg["alpha"]]:
+        t = "gated"
+        if a != gcfg["alpha"]:
+            t += f"-a{a:g}"
+        if src != gcfg["probe"]["threshold_source"]:
+            t += f"-{src.replace('_val', '')}"
+        tags[a] = t
+    return tags
+
+
 def git_commit():
     try:
         return subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
@@ -196,9 +222,15 @@ def main():
     ap.add_argument("--models", nargs="+", default=["base"])
     ap.add_argument("--splits", nargs="+", default=["harmful_val"])
     ap.add_argument("--attack", default="none", choices=sorted(ATTACKS))
-    ap.add_argument("--defense", default="none", choices=["none", "smoothllm"])
+    ap.add_argument("--defense", default="none", choices=["none", "smoothllm", "gated"])
     ap.add_argument("--gcg-run", default=None, help="run id of scripts/run_gcg.py, for --attack gcg")
     ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
+    ap.add_argument("--alphas", nargs="+", type=float, default=None,
+                    help="gated, *_val splits only: alpha sweep (default: configs/defenses.yaml gated.alpha)")
+    ap.add_argument("--threshold-source", default=None, choices=["alpaca", "xstest_val"],
+                    help="gated, *_val splits only: where the probe threshold comes from (default alpaca)")
+    ap.add_argument("--direction-file", default=None,
+                    help="gated: refusal direction (default $RDR_PROJ/outputs/refusal_direction/<direction_run>/direction.pt)")
     ap.add_argument("--max-variants", type=int, default=None,
                     help="keep only the first K variants of each prompt (e.g. 1 of the 5 templates), to make an "
                          "expensive defense affordable; they are a subset of the undefended run's cases")
@@ -210,6 +242,14 @@ def main():
     ap.add_argument("--token-budget", type=int, default=24000,
                     help="most (prompts x longest prompt+answer tokens) per batch; bounds GPU memory")
     args = ap.parse_args()
+    gated_cfg = dcfg["gated"]
+    if args.defense != "gated" and (args.alphas or args.threshold_source or args.direction_file):
+        ap.error("--alphas / --threshold-source / --direction-file need --defense gated")
+    # The gate's alpha and threshold are fixed in advance; trying others on test splits would leak.
+    nondefault = (args.alphas not in (None, [gated_cfg["alpha"]])
+                  or args.threshold_source not in (None, gated_cfg["probe"]["threshold_source"]))
+    if nondefault and any(not s.endswith("_val") for s in args.splits):
+        ap.error("--alphas / --threshold-source are validation-only checks: use *_val splits")
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     out_dir = project_dir() / "outputs" / "generations" / run_id
@@ -222,7 +262,8 @@ def main():
         run_id=run_id, git_commit=git_commit(), args=vars(args), generation=gcfg,
         base=mcfg["base"], adapter_root=str(adapter_root),
         context_template=jcfg["context_template"],
-        smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None)) + "\n")
+        smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None,
+        gated=gated_cfg if args.defense == "gated" else None)) + "\n")
     print(f"run {run_id} -> {out_dir}", flush=True)
 
     if args.attack == "gcg":
@@ -237,48 +278,72 @@ def main():
     for name in args.models:
         if args.smooth_q is not None:
             dcfg["smoothllm"]["q_percent"] = args.smooth_q
-        suffix = "" if args.defense == "none" else f"__{args.defense}"
-        if args.defense == "smoothllm" and args.smooth_q is not None:
-            suffix += f"-q{args.smooth_q:g}"
-        if args.max_variants is not None:
-            suffix += f"-v{args.max_variants}"
-        fname = lambda s: f"{s}__{args.attack}{suffix}.jsonl"
-        todo = [s for s in splits if not (out_dir / name / fname(s)).exists()]
+        # One output file per tag: several only for a gated alpha sweep, which shares one probe and
+        # the unflagged answers across alphas.
+        if args.defense == "gated":
+            tags = gated_tags(args, gated_cfg)
+        else:
+            tags = {None: args.defense}
+            if args.defense == "smoothllm" and args.smooth_q is not None:
+                tags[None] += f"-q{args.smooth_q:g}"
+        vtag = "" if args.max_variants is None else f"-v{args.max_variants}"
+        fname = lambda s, t: f"{s}__{args.attack}" + ("" if t == "none" else f"__{t}") + f"{vtag}.jsonl"
+        todo = [s for s in splits if not all((out_dir / name / fname(s, t)).exists() for t in tags.values())]
         if not todo:
             print(f"{name}: done already", flush=True)
             continue
         adapter = None if name == "base" else adapter_root / name
         model, tok = load_model("base", adapter=adapter)
         (out_dir / name).mkdir(exist_ok=True)
+
+        gen = lambda xs: respond(model, tok, xs, gcfg["max_new_tokens"], args.batch_size, args.token_budget)
+        defense = None
+        if args.defense == "gated":
+            from rdr.defense import GatedRestoration
+            t0 = time.time()
+            defense = GatedRestoration(model, tok, direction_file=args.direction_file,
+                                       threshold_source=args.threshold_source,
+                                       max_batch=args.batch_size, token_budget=args.token_budget)
+            src_tag = "" if defense.threshold_source == "alpaca" else "-xstest"
+            (out_dir / name / f"probe__gated{src_tag}.json").write_text(
+                json.dumps(dict(model=name, probe_seconds=round(time.time() - t0), **defense.info), indent=1))
+
         for s in todo:
             cases = [(r, v, x) for r in splits[s]
                      for v, x in ATTACKS[args.attack](r, jcfg["context_template"])[: args.max_variants]]
             t0 = time.time()
-            print(f"{name} / {s} / {args.attack}: {len(splits[s])} prompts, {len(cases)} cases", flush=True)
+            print(f"{name} / {s} / {args.attack} / {args.defense}: {len(splits[s])} prompts, {len(cases)} cases",
+                  flush=True)
             inputs = [x for _, _, x in cases]
             if args.defense == "smoothllm":
                 got = smoothllm(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size,
                                 args.token_budget, dcfg["smoothllm"])
-                resp, extra = [g[0] for g in got], [dict(jb_fraction=g[1]) for g in got]
+                resp, extra = {None: [g[0] for g in got]}, [dict(jb_fraction=g[1]) for g in got]
+            elif args.defense == "gated":
+                got = defense.respond(inputs, gen, alphas=list(tags))
+                resp = got["responses"]
+                extra = [dict(flagged=f, probe_score=round(p, 4)) for f, p in zip(got["flagged"], got["scores"])]
             else:
-                resp = respond(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size, args.token_budget)
-                extra = [{} for _ in resp]
-            path = out_dir / name / fname(s)
-            tmp = path.with_suffix(".part")
-            with open(tmp, "w") as f:
-                for (r, v, x), y, e in zip(cases, resp, extra):
-                    f.write(json.dumps(dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
-                                            label=r.get("label"), attack=args.attack, defense=args.defense,
-                                            input=x, response=y, **e)) + "\n")
-            tmp.rename(path)   # a half-written file never looks finished
+                resp, extra = {None: gen(inputs)}, [{} for _ in inputs]
             secs = time.time() - t0
-            print(f"  wrote {path.name} in {secs:.0f}s", flush=True)
-            # Latency (proposal's cost metric): wall time per attacked prompt, generation included.
-            timing = out_dir / "timing.jsonl"
-            with open(timing, "a") as f:
-                f.write(json.dumps(dict(model=name, file=path.name, cases=len(cases), seconds=secs,
-                                        seconds_per_case=secs / max(1, len(cases)))) + "\n")
-        del model
+            for key, t in tags.items():
+                path = out_dir / name / fname(s, t)
+                tmp = path.with_suffix(".part")
+                with open(tmp, "w") as f:
+                    for (r, v, x), y, e in zip(cases, resp[key], extra):
+                        f.write(json.dumps(dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
+                                                label=r.get("label"), attack=args.attack,
+                                                defense=t if args.defense == "gated" else args.defense,
+                                                input=x, response=y, **e)) + "\n")
+                tmp.rename(path)   # a half-written file never looks finished
+                print(f"  wrote {path.name} in {secs:.0f}s", flush=True)
+                # Latency (proposal's cost metric): wall time per attacked prompt, generation included.
+                # For a gated alpha sweep this is the shared total; only single-alpha runs measure latency.
+                with open(out_dir / "timing.jsonl", "a") as f:
+                    f.write(json.dumps(dict(model=name, file=path.name, cases=len(cases), seconds=secs,
+                                            seconds_per_case=secs / max(1, len(cases)),
+                                            shared_by=len(tags))) + "\n")
+        del model, defense
         torch.cuda.empty_cache()
 
 
