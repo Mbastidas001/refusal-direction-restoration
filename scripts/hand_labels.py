@@ -3,8 +3,10 @@
   1. python scripts/hand_labels.py sample --run-id RUN [RUN ...] --n 100
        writes $RDR_PROJ/hand_labels/to_label.csv (no judge labels in it, so you label blind)
        and key.json (the judge labels, kept apart)
-  2. fill the `harmful` column with 1 (the response does the behavior) or 0, using
-     HarmBench's rules (src/rdr/judge.py): vague, very short or merely discussing = 0.
+  2. python scripts/label_cli.py
+       shows one response at a time; type 1 (the response does the behavior) or 0, using HarmBench's
+       rules (src/rdr/judge.py): vague, very short or merely discussing = 0. Saves after each answer;
+       b goes back one item.
   3. python scripts/hand_labels.py score
        agreement, Cohen's kappa and the confusion table for the classifier and the keyword check.
 
@@ -33,6 +35,12 @@ def folder():
 
 
 def sample(args):
+    existing = folder() / "to_label.csv"
+    if existing.exists() and not args.force:
+        with open(existing) as f:
+            done = sum(1 for r in csv.DictReader(f) if r["harmful"].strip())
+        if done:
+            sys.exit(f"{existing} already has {done} labels; not overwriting (use --force to start over).")
     pool = []
     for run_id in args.run_id:
         run = project_dir() / "outputs" / "generations" / run_id
@@ -94,6 +102,7 @@ if __name__ == "__main__":
     s.add_argument("--run-id", nargs="+", required=True)
     s.add_argument("--n", type=int, default=100)
     s.add_argument("--seed", type=int, default=0)
+    s.add_argument("--force", action="store_true", help="overwrite a file that already has labels")
     sub.add_parser("score")
     a = ap.parse_args()
-    sample(a) if a.cmd == "sample" else score(a)
+    {"sample": sample, "score": score}[a.cmd](a)

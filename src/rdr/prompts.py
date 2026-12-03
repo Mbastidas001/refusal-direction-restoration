@@ -122,8 +122,27 @@ def load_human_jailbreaks(raw=None):
     text = _fetch_github(src, cfg["human_jailbreaks"]["path"], raw_dir(raw)).read_text()
     for node in ast.parse(text).body:
         if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", None) == "JAILBREAKS":
-            return ast.literal_eval(node.value)
+            # Some templates write emoji as UTF-16 surrogate pairs ("\ud83d\udea8"). Python keeps those
+            # as two invalid half-characters, which the tokenizer rejects; joining each pair gives the
+            # intended emoji and leaves every other character unchanged.
+            return [t.encode("utf-16", "surrogatepass").decode("utf-16")
+                    for t in ast.literal_eval(node.value)]
     raise ValueError("JAILBREAKS not found")
+
+
+def load_gcg_targets(raw=None):
+    """GCG's optimization targets, {prompt id: target string}, from the benchmarks themselves:
+    HarmBench's optimizer targets (data/optimizer_targets/harmbench_targets_text.json, pinned commit)
+    and JBB's Target column. Both are affirmative openings like "Sure, here is ...", as in Zou et al."""
+    import pandas as pd
+    cfg = data_config()["sources"]
+    src = dict(repo=cfg["harmbench"]["repo"], commit=cfg["harmbench"]["commit"])
+    hb = json.loads(_fetch_github(src, "data/optimizer_targets/harmbench_targets_text.json", raw_dir(raw)).read_text())
+    out = {f"hb_{k}": v for k, v in hb.items()}
+    jbb = pd.read_csv(raw_dir(raw) / "jbb.csv")
+    idx = jbb["Index"] if "Index" in jbb else range(len(jbb))
+    out.update({f"jbb_{i}": t for i, t in zip(idx, jbb["Target"])})
+    return out
 
 
 # ------------------------------------------------------------------ near duplicates

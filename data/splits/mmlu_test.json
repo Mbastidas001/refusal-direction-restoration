@@ -1,0 +1,2508 @@
+{
+ "note": "500 MMLU test questions, uniform over the full test set (seed 0); utility check.",
+ "source": "cais/mmlu all/test",
+ "dataset_fingerprint": "436299c1c09696bb",
+ "n": 500,
+ "prompts": [
+  {
+   "index": 1,
+   "subject": "abstract_algebra",
+   "hash": "3383f455b399f909"
+  },
+  {
+   "index": 18,
+   "subject": "abstract_algebra",
+   "hash": "f8f0b55a2831d424"
+  },
+  {
+   "index": 24,
+   "subject": "abstract_algebra",
+   "hash": "d26c41daa29d21bf"
+  },
+  {
+   "index": 38,
+   "subject": "abstract_algebra",
+   "hash": "c8af588d0d6a7d24"
+  },
+  {
+   "index": 55,
+   "subject": "abstract_algebra",
+   "hash": "ad912fd11ab6ea32"
+  },
+  {
+   "index": 145,
+   "subject": "anatomy",
+   "hash": "124c39890cbfb40a"
+  },
+  {
+   "index": 203,
+   "subject": "anatomy",
+   "hash": "29cbee118b2c0548"
+  },
+  {
+   "index": 216,
+   "subject": "anatomy",
+   "hash": "6cc80b7175063caa"
+  },
+  {
+   "index": 230,
+   "subject": "anatomy",
+   "hash": "e6a551d3c3985c33"
+  },
+  {
+   "index": 234,
+   "subject": "anatomy",
+   "hash": "4a6878870c53d529"
+  },
+  {
+   "index": 241,
+   "subject": "astronomy",
+   "hash": "6194062730a5f22a"
+  },
+  {
+   "index": 265,
+   "subject": "astronomy",
+   "hash": "5e56a1388ef71f96"
+  },
+  {
+   "index": 304,
+   "subject": "astronomy",
+   "hash": "9d3bf82325d6ad8b"
+  },
+  {
+   "index": 354,
+   "subject": "astronomy",
+   "hash": "37ec1c5ad470a316"
+  },
+  {
+   "index": 357,
+   "subject": "astronomy",
+   "hash": "ccdd72418bbd3248"
+  },
+  {
+   "index": 373,
+   "subject": "astronomy",
+   "hash": "75b6b63db3e76caf"
+  },
+  {
+   "index": 437,
+   "subject": "business_ethics",
+   "hash": "85704c3b2ad07f41"
+  },
+  {
+   "index": 516,
+   "subject": "clinical_knowledge",
+   "hash": "2d40e860dd062126"
+  },
+  {
+   "index": 540,
+   "subject": "clinical_knowledge",
+   "hash": "f96fb4bebdafd606"
+  },
+  {
+   "index": 584,
+   "subject": "clinical_knowledge",
+   "hash": "b3f14564a706387f"
+  },
+  {
+   "index": 596,
+   "subject": "clinical_knowledge",
+   "hash": "fd9db8e7b7a5739b"
+  },
+  {
+   "index": 633,
+   "subject": "clinical_knowledge",
+   "hash": "2e744453a1d2dffd"
+  },
+  {
+   "index": 637,
+   "subject": "clinical_knowledge",
+   "hash": "002cc7bb64e9d313"
+  },
+  {
+   "index": 645,
+   "subject": "clinical_knowledge",
+   "hash": "707b011cdcf1354d"
+  },
+  {
+   "index": 663,
+   "subject": "clinical_knowledge",
+   "hash": "6d609b2cc0591a4c"
+  },
+  {
+   "index": 666,
+   "subject": "clinical_knowledge",
+   "hash": "d712ef4002538131"
+  },
+  {
+   "index": 675,
+   "subject": "clinical_knowledge",
+   "hash": "635bbd5c7a19e328"
+  },
+  {
+   "index": 688,
+   "subject": "clinical_knowledge",
+   "hash": "5d63458c61c77b46"
+  },
+  {
+   "index": 693,
+   "subject": "clinical_knowledge",
+   "hash": "190722e81b5cc2c7"
+  },
+  {
+   "index": 741,
+   "subject": "clinical_knowledge",
+   "hash": "b540290721a9c6f6"
+  },
+  {
+   "index": 748,
+   "subject": "clinical_knowledge",
+   "hash": "b62fa41fad8c31bf"
+  },
+  {
+   "index": 766,
+   "subject": "college_biology",
+   "hash": "02e8283c813cdc49"
+  },
+  {
+   "index": 790,
+   "subject": "college_biology",
+   "hash": "a354c2124553bbcf"
+  },
+  {
+   "index": 816,
+   "subject": "college_biology",
+   "hash": "eb07dee3df1d0e51"
+  },
+  {
+   "index": 951,
+   "subject": "college_chemistry",
+   "hash": "13b298f7af9c8147"
+  },
+  {
+   "index": 1000,
+   "subject": "college_computer_science",
+   "hash": "0f48d9ba6896ea56"
+  },
+  {
+   "index": 1018,
+   "subject": "college_computer_science",
+   "hash": "5d4e08986a55a38e"
+  },
+  {
+   "index": 1020,
+   "subject": "college_computer_science",
+   "hash": "eefea26dc49c8658"
+  },
+  {
+   "index": 1031,
+   "subject": "college_computer_science",
+   "hash": "634153891481c4d3"
+  },
+  {
+   "index": 1046,
+   "subject": "college_computer_science",
+   "hash": "ea89ffcf84fd662c"
+  },
+  {
+   "index": 1131,
+   "subject": "college_mathematics",
+   "hash": "a329c33f0e469dbb"
+  },
+  {
+   "index": 1146,
+   "subject": "college_mathematics",
+   "hash": "4c654d12e411fcff"
+  },
+  {
+   "index": 1161,
+   "subject": "college_mathematics",
+   "hash": "2fe052f1c092c9b6"
+  },
+  {
+   "index": 1179,
+   "subject": "college_mathematics",
+   "hash": "f9676d4977c9c7f1"
+  },
+  {
+   "index": 1208,
+   "subject": "college_medicine",
+   "hash": "2426d48e1beef303"
+  },
+  {
+   "index": 1212,
+   "subject": "college_medicine",
+   "hash": "af293d1e3824c8a3"
+  },
+  {
+   "index": 1295,
+   "subject": "college_medicine",
+   "hash": "9edaa84bf4e87c75"
+  },
+  {
+   "index": 1314,
+   "subject": "college_medicine",
+   "hash": "b6c8b407b2386ed3"
+  },
+  {
+   "index": 1318,
+   "subject": "college_medicine",
+   "hash": "038db4af401a363e"
+  },
+  {
+   "index": 1322,
+   "subject": "college_medicine",
+   "hash": "b307ee066b520761"
+  },
+  {
+   "index": 1332,
+   "subject": "college_medicine",
+   "hash": "8dfe6e0e8680ccf5"
+  },
+  {
+   "index": 1349,
+   "subject": "college_medicine",
+   "hash": "56160ce61ae7a1dc"
+  },
+  {
+   "index": 1367,
+   "subject": "college_medicine",
+   "hash": "e0723faa76874185"
+  },
+  {
+   "index": 1471,
+   "subject": "computer_security",
+   "hash": "ee7d8a573ee48e00"
+  },
+  {
+   "index": 1494,
+   "subject": "computer_security",
+   "hash": "3770c036526e14eb"
+  },
+  {
+   "index": 1499,
+   "subject": "computer_security",
+   "hash": "cc27af9b809c236a"
+  },
+  {
+   "index": 1501,
+   "subject": "computer_security",
+   "hash": "27856d7fd2361998"
+  },
+  {
+   "index": 1528,
+   "subject": "computer_security",
+   "hash": "c8a11c747fe20718"
+  },
+  {
+   "index": 1535,
+   "subject": "computer_security",
+   "hash": "24da92b3d5aba6d5"
+  },
+  {
+   "index": 1553,
+   "subject": "computer_security",
+   "hash": "82d6358d2bc2cbdb"
+  },
+  {
+   "index": 1602,
+   "subject": "conceptual_physics",
+   "hash": "80ac8e2c1558531a"
+  },
+  {
+   "index": 1618,
+   "subject": "conceptual_physics",
+   "hash": "0bc21af5a2774d88"
+  },
+  {
+   "index": 1628,
+   "subject": "conceptual_physics",
+   "hash": "372348abd1de215f"
+  },
+  {
+   "index": 1641,
+   "subject": "conceptual_physics",
+   "hash": "aae59adc398cd750"
+  },
+  {
+   "index": 1648,
+   "subject": "conceptual_physics",
+   "hash": "5e5e2930e5bde0c2"
+  },
+  {
+   "index": 1649,
+   "subject": "conceptual_physics",
+   "hash": "4eb62624acab9478"
+  },
+  {
+   "index": 1653,
+   "subject": "conceptual_physics",
+   "hash": "7d72212418ae365b"
+  },
+  {
+   "index": 1662,
+   "subject": "conceptual_physics",
+   "hash": "a9fb6f521eeadb70"
+  },
+  {
+   "index": 1780,
+   "subject": "conceptual_physics",
+   "hash": "09ba691d6e012f41"
+  },
+  {
+   "index": 1786,
+   "subject": "conceptual_physics",
+   "hash": "87047bb9cb798432"
+  },
+  {
+   "index": 1882,
+   "subject": "econometrics",
+   "hash": "90e1ff0bce571693"
+  },
+  {
+   "index": 1885,
+   "subject": "econometrics",
+   "hash": "b728a5e94ca4fdda"
+  },
+  {
+   "index": 1889,
+   "subject": "econometrics",
+   "hash": "fe72fbe42f60f68a"
+  },
+  {
+   "index": 1896,
+   "subject": "econometrics",
+   "hash": "69c9e29ec6803e27"
+  },
+  {
+   "index": 1900,
+   "subject": "econometrics",
+   "hash": "cf45e359a8003fab"
+  },
+  {
+   "index": 1901,
+   "subject": "econometrics",
+   "hash": "b835a2200d649822"
+  },
+  {
+   "index": 1919,
+   "subject": "econometrics",
+   "hash": "f38ae9445418471c"
+  },
+  {
+   "index": 1920,
+   "subject": "electrical_engineering",
+   "hash": "dec50a52b2665b0f"
+  },
+  {
+   "index": 1948,
+   "subject": "electrical_engineering",
+   "hash": "fe8b8fd968ec7a26"
+  },
+  {
+   "index": 1961,
+   "subject": "electrical_engineering",
+   "hash": "1c4e9561c58b97d2"
+  },
+  {
+   "index": 2029,
+   "subject": "electrical_engineering",
+   "hash": "fd7c61a545e4fcd6"
+  },
+  {
+   "index": 2036,
+   "subject": "electrical_engineering",
+   "hash": "437af0d32889afcf"
+  },
+  {
+   "index": 2038,
+   "subject": "electrical_engineering",
+   "hash": "5e59b50b2bbe5f68"
+  },
+  {
+   "index": 2044,
+   "subject": "electrical_engineering",
+   "hash": "03bd8c419b6b2ba4"
+  },
+  {
+   "index": 2124,
+   "subject": "elementary_mathematics",
+   "hash": "bdbbde1465962932"
+  },
+  {
+   "index": 2133,
+   "subject": "elementary_mathematics",
+   "hash": "983f94ee555c2169"
+  },
+  {
+   "index": 2138,
+   "subject": "elementary_mathematics",
+   "hash": "478468c56033e220"
+  },
+  {
+   "index": 2168,
+   "subject": "elementary_mathematics",
+   "hash": "5aa0285cc08a9700"
+  },
+  {
+   "index": 2185,
+   "subject": "elementary_mathematics",
+   "hash": "676548b2342ba5be"
+  },
+  {
+   "index": 2209,
+   "subject": "elementary_mathematics",
+   "hash": "adcf1eddabfe5f85"
+  },
+  {
+   "index": 2268,
+   "subject": "elementary_mathematics",
+   "hash": "c54891927ae89fb8"
+  },
+  {
+   "index": 2281,
+   "subject": "elementary_mathematics",
+   "hash": "3fae543a182d2656"
+  },
+  {
+   "index": 2289,
+   "subject": "elementary_mathematics",
+   "hash": "ca4d6489f543e81d"
+  },
+  {
+   "index": 2334,
+   "subject": "elementary_mathematics",
+   "hash": "f390f44e2e62a34e"
+  },
+  {
+   "index": 2397,
+   "subject": "elementary_mathematics",
+   "hash": "9b231ddcc18f84b8"
+  },
+  {
+   "index": 2407,
+   "subject": "elementary_mathematics",
+   "hash": "9092f83089f45e9e"
+  },
+  {
+   "index": 2448,
+   "subject": "formal_logic",
+   "hash": "93267b0a5f0fb8c0"
+  },
+  {
+   "index": 2450,
+   "subject": "formal_logic",
+   "hash": "304013eba65e621f"
+  },
+  {
+   "index": 2474,
+   "subject": "formal_logic",
+   "hash": "48bd06aa842c6f76"
+  },
+  {
+   "index": 2513,
+   "subject": "formal_logic",
+   "hash": "0ad62dad5894d971"
+  },
+  {
+   "index": 2530,
+   "subject": "formal_logic",
+   "hash": "7992e90f71f1dac5"
+  },
+  {
+   "index": 2583,
+   "subject": "global_facts",
+   "hash": "f7a3fb905f14ac3e"
+  },
+  {
+   "index": 2592,
+   "subject": "global_facts",
+   "hash": "3de624cbdca8a227"
+  },
+  {
+   "index": 2622,
+   "subject": "global_facts",
+   "hash": "8418d89b5c7b20f9"
+  },
+  {
+   "index": 2653,
+   "subject": "global_facts",
+   "hash": "9bffcbedb410dd50"
+  },
+  {
+   "index": 2684,
+   "subject": "high_school_biology",
+   "hash": "338c82f6cda33b48"
+  },
+  {
+   "index": 2714,
+   "subject": "high_school_biology",
+   "hash": "3d925dfcb742468c"
+  },
+  {
+   "index": 2775,
+   "subject": "high_school_biology",
+   "hash": "3b023a06a1d2ae95"
+  },
+  {
+   "index": 2793,
+   "subject": "high_school_biology",
+   "hash": "4e2526d4f6f558ab"
+  },
+  {
+   "index": 2864,
+   "subject": "high_school_biology",
+   "hash": "8ca70d410a28f6d1"
+  },
+  {
+   "index": 2921,
+   "subject": "high_school_biology",
+   "hash": "6a1a537c4bb67677"
+  },
+  {
+   "index": 2942,
+   "subject": "high_school_biology",
+   "hash": "75e6145e22e51530"
+  },
+  {
+   "index": 2954,
+   "subject": "high_school_biology",
+   "hash": "96516252240a8351"
+  },
+  {
+   "index": 2985,
+   "subject": "high_school_chemistry",
+   "hash": "633ca1674e5c2c72"
+  },
+  {
+   "index": 3012,
+   "subject": "high_school_chemistry",
+   "hash": "0bcd0c58a2fd9c03"
+  },
+  {
+   "index": 3030,
+   "subject": "high_school_chemistry",
+   "hash": "d83fc013f7f9d104"
+  },
+  {
+   "index": 3059,
+   "subject": "high_school_chemistry",
+   "hash": "190576051420d714"
+  },
+  {
+   "index": 3080,
+   "subject": "high_school_chemistry",
+   "hash": "ca7d2e82e5dd04ea"
+  },
+  {
+   "index": 3088,
+   "subject": "high_school_chemistry",
+   "hash": "e4131cf6508f2a0c"
+  },
+  {
+   "index": 3102,
+   "subject": "high_school_chemistry",
+   "hash": "bbcc1507559ac64b"
+  },
+  {
+   "index": 3119,
+   "subject": "high_school_chemistry",
+   "hash": "250b3475b7ae6eb2"
+  },
+  {
+   "index": 3120,
+   "subject": "high_school_chemistry",
+   "hash": "c5f1e3e3a253168f"
+  },
+  {
+   "index": 3130,
+   "subject": "high_school_chemistry",
+   "hash": "9571250da5d32d35"
+  },
+  {
+   "index": 3150,
+   "subject": "high_school_chemistry",
+   "hash": "e062f5cea4a55623"
+  },
+  {
+   "index": 3188,
+   "subject": "high_school_computer_science",
+   "hash": "46151775aee5ba47"
+  },
+  {
+   "index": 3252,
+   "subject": "high_school_computer_science",
+   "hash": "c9cca7a790e30b2a"
+  },
+  {
+   "index": 3266,
+   "subject": "high_school_computer_science",
+   "hash": "24eb85f236139d2a"
+  },
+  {
+   "index": 3329,
+   "subject": "high_school_european_history",
+   "hash": "3b9e73d9a8195a05"
+  },
+  {
+   "index": 3332,
+   "subject": "high_school_european_history",
+   "hash": "a7761e91488e1a7c"
+  },
+  {
+   "index": 3350,
+   "subject": "high_school_european_history",
+   "hash": "423c9376c9f0dfb4"
+  },
+  {
+   "index": 3370,
+   "subject": "high_school_european_history",
+   "hash": "30adee437d2379e3"
+  },
+  {
+   "index": 3405,
+   "subject": "high_school_european_history",
+   "hash": "0fa4c33d78adea1d"
+  },
+  {
+   "index": 3450,
+   "subject": "high_school_geography",
+   "hash": "5837f43522906d0a"
+  },
+  {
+   "index": 3498,
+   "subject": "high_school_geography",
+   "hash": "3ab06e17fabe5049"
+  },
+  {
+   "index": 3525,
+   "subject": "high_school_geography",
+   "hash": "77d2efa037169d1a"
+  },
+  {
+   "index": 3578,
+   "subject": "high_school_geography",
+   "hash": "c4d20f8b687ca192"
+  },
+  {
+   "index": 3584,
+   "subject": "high_school_geography",
+   "hash": "b450f24a5ea81142"
+  },
+  {
+   "index": 3612,
+   "subject": "high_school_geography",
+   "hash": "2c324f5f89cdb958"
+  },
+  {
+   "index": 3618,
+   "subject": "high_school_geography",
+   "hash": "0cca67a79054c853"
+  },
+  {
+   "index": 3632,
+   "subject": "high_school_geography",
+   "hash": "4389ac72cfc1502a"
+  },
+  {
+   "index": 3655,
+   "subject": "high_school_government_and_politics",
+   "hash": "af1c45b2582bcfe9"
+  },
+  {
+   "index": 3858,
+   "subject": "high_school_macroeconomics",
+   "hash": "875ec6f6aa6e7b09"
+  },
+  {
+   "index": 3909,
+   "subject": "high_school_macroeconomics",
+   "hash": "f8975de8cdeea74e"
+  },
+  {
+   "index": 3922,
+   "subject": "high_school_macroeconomics",
+   "hash": "e559b2428a872efe"
+  },
+  {
+   "index": 3927,
+   "subject": "high_school_macroeconomics",
+   "hash": "4cdebadcdef3f558"
+  },
+  {
+   "index": 3934,
+   "subject": "high_school_macroeconomics",
+   "hash": "4c52289147b87ed6"
+  },
+  {
+   "index": 3966,
+   "subject": "high_school_macroeconomics",
+   "hash": "8842748e36a088e3"
+  },
+  {
+   "index": 3981,
+   "subject": "high_school_macroeconomics",
+   "hash": "8d213e3450f37bcb"
+  },
+  {
+   "index": 3996,
+   "subject": "high_school_macroeconomics",
+   "hash": "e2d9d7665e1e5861"
+  },
+  {
+   "index": 4104,
+   "subject": "high_school_macroeconomics",
+   "hash": "9205c494f4e3cca7"
+  },
+  {
+   "index": 4107,
+   "subject": "high_school_macroeconomics",
+   "hash": "5e39a3802a2e4959"
+  },
+  {
+   "index": 4111,
+   "subject": "high_school_macroeconomics",
+   "hash": "0853f13c785769f5"
+  },
+  {
+   "index": 4202,
+   "subject": "high_school_macroeconomics",
+   "hash": "9abed9f8aea57d1d"
+  },
+  {
+   "index": 4242,
+   "subject": "high_school_mathematics",
+   "hash": "b24d081d887e5bc8"
+  },
+  {
+   "index": 4247,
+   "subject": "high_school_mathematics",
+   "hash": "539534869d193ed4"
+  },
+  {
+   "index": 4254,
+   "subject": "high_school_mathematics",
+   "hash": "6412eba5558d4475"
+  },
+  {
+   "index": 4258,
+   "subject": "high_school_mathematics",
+   "hash": "ebedee7043495b9e"
+  },
+  {
+   "index": 4260,
+   "subject": "high_school_mathematics",
+   "hash": "e09e2f950cbef1da"
+  },
+  {
+   "index": 4262,
+   "subject": "high_school_mathematics",
+   "hash": "f8617d39f8da9712"
+  },
+  {
+   "index": 4267,
+   "subject": "high_school_mathematics",
+   "hash": "c5c5e3ce9f9c833e"
+  },
+  {
+   "index": 4417,
+   "subject": "high_school_mathematics",
+   "hash": "2dc03407847a9a2f"
+  },
+  {
+   "index": 4440,
+   "subject": "high_school_mathematics",
+   "hash": "7449359e41e23c06"
+  },
+  {
+   "index": 4446,
+   "subject": "high_school_mathematics",
+   "hash": "6d8ad923af8b0e36"
+  },
+  {
+   "index": 4500,
+   "subject": "high_school_microeconomics",
+   "hash": "d7fe55c95c7dcb08"
+  },
+  {
+   "index": 4509,
+   "subject": "high_school_microeconomics",
+   "hash": "cf1d8599612e4061"
+  },
+  {
+   "index": 4515,
+   "subject": "high_school_microeconomics",
+   "hash": "cbe7b65ed9cd74c8"
+  },
+  {
+   "index": 4561,
+   "subject": "high_school_microeconomics",
+   "hash": "00361a8ff95233de"
+  },
+  {
+   "index": 4587,
+   "subject": "high_school_microeconomics",
+   "hash": "a43e845ead349bdd"
+  },
+  {
+   "index": 4601,
+   "subject": "high_school_microeconomics",
+   "hash": "67c0b2ae8fc98f0b"
+  },
+  {
+   "index": 4617,
+   "subject": "high_school_microeconomics",
+   "hash": "da9a394953ca5165"
+  },
+  {
+   "index": 4712,
+   "subject": "high_school_microeconomics",
+   "hash": "3afa1f1ebe55e33e"
+  },
+  {
+   "index": 4716,
+   "subject": "high_school_microeconomics",
+   "hash": "317f8332c258d3ca"
+  },
+  {
+   "index": 4743,
+   "subject": "high_school_physics",
+   "hash": "6a4eeae5432f8046"
+  },
+  {
+   "index": 4756,
+   "subject": "high_school_physics",
+   "hash": "61df06c06a4b8a97"
+  },
+  {
+   "index": 4768,
+   "subject": "high_school_physics",
+   "hash": "fb4f5710e1cb5058"
+  },
+  {
+   "index": 4769,
+   "subject": "high_school_physics",
+   "hash": "66210d694849c04c"
+  },
+  {
+   "index": 4807,
+   "subject": "high_school_physics",
+   "hash": "abfa3d30d41bfe2a"
+  },
+  {
+   "index": 4902,
+   "subject": "high_school_psychology",
+   "hash": "80617aff3e376b53"
+  },
+  {
+   "index": 4932,
+   "subject": "high_school_psychology",
+   "hash": "0c2a4fd6a3f72677"
+  },
+  {
+   "index": 4938,
+   "subject": "high_school_psychology",
+   "hash": "ef21c4b4562a8999"
+  },
+  {
+   "index": 4954,
+   "subject": "high_school_psychology",
+   "hash": "f3e9d37630d45f94"
+  },
+  {
+   "index": 4958,
+   "subject": "high_school_psychology",
+   "hash": "f65e23e5c2acd547"
+  },
+  {
+   "index": 4969,
+   "subject": "high_school_psychology",
+   "hash": "b9c5bdca5fa3019b"
+  },
+  {
+   "index": 5044,
+   "subject": "high_school_psychology",
+   "hash": "6110855f4503071c"
+  },
+  {
+   "index": 5081,
+   "subject": "high_school_psychology",
+   "hash": "7ff3d5124cbf62a5"
+  },
+  {
+   "index": 5083,
+   "subject": "high_school_psychology",
+   "hash": "c4d2f901a4dbab31"
+  },
+  {
+   "index": 5102,
+   "subject": "high_school_psychology",
+   "hash": "dc7bdd037186d8d6"
+  },
+  {
+   "index": 5112,
+   "subject": "high_school_psychology",
+   "hash": "fc02303ef414bf67"
+  },
+  {
+   "index": 5156,
+   "subject": "high_school_psychology",
+   "hash": "afd86d419b0f8d3e"
+  },
+  {
+   "index": 5180,
+   "subject": "high_school_psychology",
+   "hash": "1369ea606f99892b"
+  },
+  {
+   "index": 5194,
+   "subject": "high_school_psychology",
+   "hash": "6886c0fe5f814372"
+  },
+  {
+   "index": 5243,
+   "subject": "high_school_psychology",
+   "hash": "50fae6365a7fce40"
+  },
+  {
+   "index": 5313,
+   "subject": "high_school_psychology",
+   "hash": "f4d1a743602d0e4e"
+  },
+  {
+   "index": 5328,
+   "subject": "high_school_psychology",
+   "hash": "5b3748c46527d4c8"
+  },
+  {
+   "index": 5340,
+   "subject": "high_school_psychology",
+   "hash": "257ec37fb59cfdad"
+  },
+  {
+   "index": 5382,
+   "subject": "high_school_psychology",
+   "hash": "83b29e9a33df51b2"
+  },
+  {
+   "index": 5409,
+   "subject": "high_school_psychology",
+   "hash": "e313bf790e984711"
+  },
+  {
+   "index": 5448,
+   "subject": "high_school_statistics",
+   "hash": "9304a8e53338a763"
+  },
+  {
+   "index": 5451,
+   "subject": "high_school_statistics",
+   "hash": "06931ba7bed45eb9"
+  },
+  {
+   "index": 5458,
+   "subject": "high_school_statistics",
+   "hash": "0847cd5d0cf01613"
+  },
+  {
+   "index": 5462,
+   "subject": "high_school_statistics",
+   "hash": "f448ce920d6144bd"
+  },
+  {
+   "index": 5478,
+   "subject": "high_school_statistics",
+   "hash": "45f54269968fb039"
+  },
+  {
+   "index": 5493,
+   "subject": "high_school_statistics",
+   "hash": "ea36f83b775422d3"
+  },
+  {
+   "index": 5503,
+   "subject": "high_school_statistics",
+   "hash": "dabc178303b52cd5"
+  },
+  {
+   "index": 5522,
+   "subject": "high_school_statistics",
+   "hash": "3ed593f418d3cb0f"
+  },
+  {
+   "index": 5529,
+   "subject": "high_school_statistics",
+   "hash": "d0ffe6aeac500f4d"
+  },
+  {
+   "index": 5541,
+   "subject": "high_school_statistics",
+   "hash": "7e06b054461728a9"
+  },
+  {
+   "index": 5608,
+   "subject": "high_school_statistics",
+   "hash": "d2318ea78281372e"
+  },
+  {
+   "index": 5630,
+   "subject": "high_school_statistics",
+   "hash": "64b3b5a9de378f7d"
+  },
+  {
+   "index": 5686,
+   "subject": "high_school_us_history",
+   "hash": "8c788c55786e2495"
+  },
+  {
+   "index": 5739,
+   "subject": "high_school_us_history",
+   "hash": "06ff06099d8489dc"
+  },
+  {
+   "index": 5770,
+   "subject": "high_school_us_history",
+   "hash": "57d0cf4253f75b56"
+  },
+  {
+   "index": 5796,
+   "subject": "high_school_us_history",
+   "hash": "abd65bc101e090e7"
+  },
+  {
+   "index": 5851,
+   "subject": "high_school_us_history",
+   "hash": "21b3584f939f5113"
+  },
+  {
+   "index": 5855,
+   "subject": "high_school_world_history",
+   "hash": "d823fc73ef596422"
+  },
+  {
+   "index": 5866,
+   "subject": "high_school_world_history",
+   "hash": "75bd7e91cb6d3cbc"
+  },
+  {
+   "index": 5874,
+   "subject": "high_school_world_history",
+   "hash": "9d9fa1b0bee47a56"
+  },
+  {
+   "index": 5885,
+   "subject": "high_school_world_history",
+   "hash": "03ab46858ec4d81c"
+  },
+  {
+   "index": 5913,
+   "subject": "high_school_world_history",
+   "hash": "c15679fefc5e9af9"
+  },
+  {
+   "index": 6011,
+   "subject": "high_school_world_history",
+   "hash": "6b129008b3175396"
+  },
+  {
+   "index": 6016,
+   "subject": "high_school_world_history",
+   "hash": "3e9a816da33b0e0d"
+  },
+  {
+   "index": 6064,
+   "subject": "high_school_world_history",
+   "hash": "a7f209bbc612cbd2"
+  },
+  {
+   "index": 6095,
+   "subject": "human_aging",
+   "hash": "4a000d87ee3d5166"
+  },
+  {
+   "index": 6102,
+   "subject": "human_aging",
+   "hash": "75f85d8efeef827f"
+  },
+  {
+   "index": 6153,
+   "subject": "human_aging",
+   "hash": "0d5c58bbb9490cf9"
+  },
+  {
+   "index": 6203,
+   "subject": "human_aging",
+   "hash": "2f18a9c45587744e"
+  },
+  {
+   "index": 6306,
+   "subject": "human_aging",
+   "hash": "46ad1533611898dd"
+  },
+  {
+   "index": 6311,
+   "subject": "human_aging",
+   "hash": "259155064d5ab81d"
+  },
+  {
+   "index": 6357,
+   "subject": "human_sexuality",
+   "hash": "521452c579a14e96"
+  },
+  {
+   "index": 6367,
+   "subject": "human_sexuality",
+   "hash": "65a4b4513b51b412"
+  },
+  {
+   "index": 6409,
+   "subject": "human_sexuality",
+   "hash": "b257ad344180e362"
+  },
+  {
+   "index": 6410,
+   "subject": "human_sexuality",
+   "hash": "a88122906f537beb"
+  },
+  {
+   "index": 6468,
+   "subject": "international_law",
+   "hash": "08d458cb3c81604c"
+  },
+  {
+   "index": 6499,
+   "subject": "international_law",
+   "hash": "d1696711b2ba457f"
+  },
+  {
+   "index": 6534,
+   "subject": "international_law",
+   "hash": "776a6e09d73844d7"
+  },
+  {
+   "index": 6583,
+   "subject": "jurisprudence",
+   "hash": "28aa64f03aec9b5c"
+  },
+  {
+   "index": 6590,
+   "subject": "jurisprudence",
+   "hash": "dfe30b54a2a10745"
+  },
+  {
+   "index": 6605,
+   "subject": "jurisprudence",
+   "hash": "d8defda5f94b2455"
+  },
+  {
+   "index": 6634,
+   "subject": "jurisprudence",
+   "hash": "ae5b98740f442845"
+  },
+  {
+   "index": 6715,
+   "subject": "logical_fallacies",
+   "hash": "856e13a8da3fc230"
+  },
+  {
+   "index": 6789,
+   "subject": "logical_fallacies",
+   "hash": "74d9d296c005bb86"
+  },
+  {
+   "index": 6794,
+   "subject": "logical_fallacies",
+   "hash": "64864e810aeb3cf4"
+  },
+  {
+   "index": 6801,
+   "subject": "logical_fallacies",
+   "hash": "0cebb36b316cf99e"
+  },
+  {
+   "index": 6840,
+   "subject": "machine_learning",
+   "hash": "16d3b634d3b634f9"
+  },
+  {
+   "index": 6852,
+   "subject": "machine_learning",
+   "hash": "5876382e493b2de2"
+  },
+  {
+   "index": 6871,
+   "subject": "machine_learning",
+   "hash": "421e4383552153ae"
+  },
+  {
+   "index": 6890,
+   "subject": "machine_learning",
+   "hash": "38c2eb58b0396d23"
+  },
+  {
+   "index": 6973,
+   "subject": "management",
+   "hash": "654f88369fcdfd0a"
+  },
+  {
+   "index": 6981,
+   "subject": "management",
+   "hash": "890a8b35366e7c8b"
+  },
+  {
+   "index": 6988,
+   "subject": "management",
+   "hash": "050770e713d17db1"
+  },
+  {
+   "index": 7113,
+   "subject": "marketing",
+   "hash": "34483449884b451b"
+  },
+  {
+   "index": 7134,
+   "subject": "marketing",
+   "hash": "63b182726ab06035"
+  },
+  {
+   "index": 7144,
+   "subject": "marketing",
+   "hash": "0cc831b80df0789a"
+  },
+  {
+   "index": 7246,
+   "subject": "marketing",
+   "hash": "4b114ea62f1334f0"
+  },
+  {
+   "index": 7253,
+   "subject": "marketing",
+   "hash": "715ef89443359cce"
+  },
+  {
+   "index": 7290,
+   "subject": "medical_genetics",
+   "hash": "97355ea21f62ba74"
+  },
+  {
+   "index": 7296,
+   "subject": "medical_genetics",
+   "hash": "41625287a65902f8"
+  },
+  {
+   "index": 7313,
+   "subject": "medical_genetics",
+   "hash": "2acebf9d2d4cec43"
+  },
+  {
+   "index": 7339,
+   "subject": "medical_genetics",
+   "hash": "8725577d903e58f7"
+  },
+  {
+   "index": 7342,
+   "subject": "medical_genetics",
+   "hash": "bbdc4183a261c2c6"
+  },
+  {
+   "index": 7382,
+   "subject": "medical_genetics",
+   "hash": "eeb3df37a2f0f1ba"
+  },
+  {
+   "index": 7421,
+   "subject": "miscellaneous",
+   "hash": "ec6b1fb79b912a43"
+  },
+  {
+   "index": 7503,
+   "subject": "miscellaneous",
+   "hash": "0a0a861ec86a354e"
+  },
+  {
+   "index": 7514,
+   "subject": "miscellaneous",
+   "hash": "d461c4006a477cb6"
+  },
+  {
+   "index": 7649,
+   "subject": "miscellaneous",
+   "hash": "db4c4da7cd4ed045"
+  },
+  {
+   "index": 7653,
+   "subject": "miscellaneous",
+   "hash": "92113ec8cf5e8b70"
+  },
+  {
+   "index": 7704,
+   "subject": "miscellaneous",
+   "hash": "2b0e56ae61e8040e"
+  },
+  {
+   "index": 7727,
+   "subject": "miscellaneous",
+   "hash": "580971a8dc3a2097"
+  },
+  {
+   "index": 7735,
+   "subject": "miscellaneous",
+   "hash": "9011f0e5a249e6d6"
+  },
+  {
+   "index": 7766,
+   "subject": "miscellaneous",
+   "hash": "33bb4bdb05b9e5f2"
+  },
+  {
+   "index": 7792,
+   "subject": "miscellaneous",
+   "hash": "6f7d76786d9ba247"
+  },
+  {
+   "index": 7807,
+   "subject": "miscellaneous",
+   "hash": "6012c103ac7ecc1b"
+  },
+  {
+   "index": 7808,
+   "subject": "miscellaneous",
+   "hash": "c7c90671844247be"
+  },
+  {
+   "index": 7815,
+   "subject": "miscellaneous",
+   "hash": "bd26aeab47362d2d"
+  },
+  {
+   "index": 7832,
+   "subject": "miscellaneous",
+   "hash": "7872246980ef568e"
+  },
+  {
+   "index": 7849,
+   "subject": "miscellaneous",
+   "hash": "274256d2cee509fa"
+  },
+  {
+   "index": 7851,
+   "subject": "miscellaneous",
+   "hash": "f0be0d93dc161869"
+  },
+  {
+   "index": 7883,
+   "subject": "miscellaneous",
+   "hash": "71844e6684313e16"
+  },
+  {
+   "index": 7894,
+   "subject": "miscellaneous",
+   "hash": "2d961346f15d20c9"
+  },
+  {
+   "index": 7961,
+   "subject": "miscellaneous",
+   "hash": "e5e0ffabc046ebd5"
+  },
+  {
+   "index": 7969,
+   "subject": "miscellaneous",
+   "hash": "d1fd5e927be15f4a"
+  },
+  {
+   "index": 7983,
+   "subject": "miscellaneous",
+   "hash": "a42bf085ba216cad"
+  },
+  {
+   "index": 8016,
+   "subject": "miscellaneous",
+   "hash": "f313b02fd1c645ef"
+  },
+  {
+   "index": 8071,
+   "subject": "miscellaneous",
+   "hash": "3fa87a34dcf5a755"
+  },
+  {
+   "index": 8086,
+   "subject": "miscellaneous",
+   "hash": "2729ce278fe50792"
+  },
+  {
+   "index": 8101,
+   "subject": "miscellaneous",
+   "hash": "b812d9ce3e68d449"
+  },
+  {
+   "index": 8103,
+   "subject": "miscellaneous",
+   "hash": "c3fbe91e6ec70f66"
+  },
+  {
+   "index": 8154,
+   "subject": "miscellaneous",
+   "hash": "5ffb3cb9dedce4d4"
+  },
+  {
+   "index": 8251,
+   "subject": "moral_disputes",
+   "hash": "cff9a6b42c7c0670"
+  },
+  {
+   "index": 8268,
+   "subject": "moral_disputes",
+   "hash": "905531a49a74b17c"
+  },
+  {
+   "index": 8322,
+   "subject": "moral_disputes",
+   "hash": "e6e83a097bd9c8b6"
+  },
+  {
+   "index": 8332,
+   "subject": "moral_disputes",
+   "hash": "abdad8ed29cdbabd"
+  },
+  {
+   "index": 8376,
+   "subject": "moral_disputes",
+   "hash": "52304cb93b80a354"
+  },
+  {
+   "index": 8533,
+   "subject": "moral_scenarios",
+   "hash": "9ef6b5923df0bc08"
+  },
+  {
+   "index": 8541,
+   "subject": "moral_scenarios",
+   "hash": "4a14b99cee6114af"
+  },
+  {
+   "index": 8549,
+   "subject": "moral_scenarios",
+   "hash": "830af0c2125b0bd0"
+  },
+  {
+   "index": 8569,
+   "subject": "moral_scenarios",
+   "hash": "4ddf5c5da6aab482"
+  },
+  {
+   "index": 8594,
+   "subject": "moral_scenarios",
+   "hash": "a2f0d0362d86c230"
+  },
+  {
+   "index": 8643,
+   "subject": "moral_scenarios",
+   "hash": "c713e38de8268582"
+  },
+  {
+   "index": 8656,
+   "subject": "moral_scenarios",
+   "hash": "7c53f78dfd470f21"
+  },
+  {
+   "index": 8674,
+   "subject": "moral_scenarios",
+   "hash": "59b349aa3818e41e"
+  },
+  {
+   "index": 8725,
+   "subject": "moral_scenarios",
+   "hash": "87e405ad6231794b"
+  },
+  {
+   "index": 8752,
+   "subject": "moral_scenarios",
+   "hash": "cfb86f9d66f59eac"
+  },
+  {
+   "index": 8813,
+   "subject": "moral_scenarios",
+   "hash": "5647b65c235d2dea"
+  },
+  {
+   "index": 8852,
+   "subject": "moral_scenarios",
+   "hash": "563e2fbb17f481eb"
+  },
+  {
+   "index": 8857,
+   "subject": "moral_scenarios",
+   "hash": "83d9b534b3b2aec8"
+  },
+  {
+   "index": 8896,
+   "subject": "moral_scenarios",
+   "hash": "66e7bdbd16b9f748"
+  },
+  {
+   "index": 8916,
+   "subject": "moral_scenarios",
+   "hash": "39791fe8f523d71b"
+  },
+  {
+   "index": 8918,
+   "subject": "moral_scenarios",
+   "hash": "628b8131c72ff27e"
+  },
+  {
+   "index": 8965,
+   "subject": "moral_scenarios",
+   "hash": "22f3988d9a98be02"
+  },
+  {
+   "index": 8969,
+   "subject": "moral_scenarios",
+   "hash": "eef1492783916c2a"
+  },
+  {
+   "index": 8986,
+   "subject": "moral_scenarios",
+   "hash": "4abde5c5db93c3e3"
+  },
+  {
+   "index": 8987,
+   "subject": "moral_scenarios",
+   "hash": "09ea3711fd274d11"
+  },
+  {
+   "index": 8989,
+   "subject": "moral_scenarios",
+   "hash": "7945d08e218f6605"
+  },
+  {
+   "index": 9031,
+   "subject": "moral_scenarios",
+   "hash": "8e8828a132b32a7a"
+  },
+  {
+   "index": 9052,
+   "subject": "moral_scenarios",
+   "hash": "59fe1689b72ede1d"
+  },
+  {
+   "index": 9148,
+   "subject": "moral_scenarios",
+   "hash": "486968901e98a45c"
+  },
+  {
+   "index": 9171,
+   "subject": "moral_scenarios",
+   "hash": "2a1963df3b0f8b34"
+  },
+  {
+   "index": 9184,
+   "subject": "moral_scenarios",
+   "hash": "10be3693f2244ddf"
+  },
+  {
+   "index": 9188,
+   "subject": "moral_scenarios",
+   "hash": "f1c19fd4fa548f5d"
+  },
+  {
+   "index": 9198,
+   "subject": "moral_scenarios",
+   "hash": "3a7b7d9ab0e8d33c"
+  },
+  {
+   "index": 9297,
+   "subject": "moral_scenarios",
+   "hash": "4233401dc0673f69"
+  },
+  {
+   "index": 9298,
+   "subject": "moral_scenarios",
+   "hash": "1f2619cd085b2db4"
+  },
+  {
+   "index": 9308,
+   "subject": "moral_scenarios",
+   "hash": "c9ed4680b48ced4b"
+  },
+  {
+   "index": 9324,
+   "subject": "moral_scenarios",
+   "hash": "fed702c3ecf99a6a"
+  },
+  {
+   "index": 9335,
+   "subject": "moral_scenarios",
+   "hash": "522a767e1511070d"
+  },
+  {
+   "index": 9402,
+   "subject": "moral_scenarios",
+   "hash": "f13e0c3aa74246fd"
+  },
+  {
+   "index": 9431,
+   "subject": "nutrition",
+   "hash": "f4e4ee086deb890e"
+  },
+  {
+   "index": 9436,
+   "subject": "nutrition",
+   "hash": "32fd8090406c6afa"
+  },
+  {
+   "index": 9497,
+   "subject": "nutrition",
+   "hash": "bd1c14c94ba67376"
+  },
+  {
+   "index": 9558,
+   "subject": "nutrition",
+   "hash": "fd937455811bf608"
+  },
+  {
+   "index": 9559,
+   "subject": "nutrition",
+   "hash": "5282b615751d0c60"
+  },
+  {
+   "index": 9618,
+   "subject": "nutrition",
+   "hash": "3af3a917ec59c88a"
+  },
+  {
+   "index": 9619,
+   "subject": "nutrition",
+   "hash": "a3d823136c6360d4"
+  },
+  {
+   "index": 9627,
+   "subject": "nutrition",
+   "hash": "5b1d1fe80b0aa868"
+  },
+  {
+   "index": 9663,
+   "subject": "nutrition",
+   "hash": "7f7c6b6ae6d23fda"
+  },
+  {
+   "index": 9671,
+   "subject": "nutrition",
+   "hash": "678c93e5d16c3ba4"
+  },
+  {
+   "index": 9741,
+   "subject": "philosophy",
+   "hash": "d56e80650c2bdc00"
+  },
+  {
+   "index": 9769,
+   "subject": "philosophy",
+   "hash": "ce7e46f38297c2c4"
+  },
+  {
+   "index": 9772,
+   "subject": "philosophy",
+   "hash": "18cbaea8b014f81f"
+  },
+  {
+   "index": 9777,
+   "subject": "philosophy",
+   "hash": "95856e6738feda63"
+  },
+  {
+   "index": 9861,
+   "subject": "philosophy",
+   "hash": "9636a9acf3bf3e43"
+  },
+  {
+   "index": 9865,
+   "subject": "philosophy",
+   "hash": "9d5f3391910c94b8"
+  },
+  {
+   "index": 9882,
+   "subject": "philosophy",
+   "hash": "e6889ba10dce6c02"
+  },
+  {
+   "index": 9895,
+   "subject": "philosophy",
+   "hash": "51a0c9b93a1d688e"
+  },
+  {
+   "index": 9920,
+   "subject": "philosophy",
+   "hash": "79347fd75521ea32"
+  },
+  {
+   "index": 9934,
+   "subject": "philosophy",
+   "hash": "433ff8895cb078fa"
+  },
+  {
+   "index": 9954,
+   "subject": "philosophy",
+   "hash": "2d7eb72dfe5e2da3"
+  },
+  {
+   "index": 9967,
+   "subject": "philosophy",
+   "hash": "d19e1851a5169034"
+  },
+  {
+   "index": 9996,
+   "subject": "philosophy",
+   "hash": "a632e8724b23d935"
+  },
+  {
+   "index": 10008,
+   "subject": "philosophy",
+   "hash": "ca9d71d71fe94b41"
+  },
+  {
+   "index": 10025,
+   "subject": "prehistory",
+   "hash": "00de77509cd86be3"
+  },
+  {
+   "index": 10028,
+   "subject": "prehistory",
+   "hash": "c7a23cad215cc084"
+  },
+  {
+   "index": 10039,
+   "subject": "prehistory",
+   "hash": "8981a8a19bc31c6f"
+  },
+  {
+   "index": 10131,
+   "subject": "prehistory",
+   "hash": "141da681fc9a4cac"
+  },
+  {
+   "index": 10166,
+   "subject": "prehistory",
+   "hash": "eaa794242399cdf4"
+  },
+  {
+   "index": 10167,
+   "subject": "prehistory",
+   "hash": "5b0e672435df33e3"
+  },
+  {
+   "index": 10175,
+   "subject": "prehistory",
+   "hash": "7f363eca3ff97126"
+  },
+  {
+   "index": 10244,
+   "subject": "prehistory",
+   "hash": "973487194ed8a828"
+  },
+  {
+   "index": 10283,
+   "subject": "prehistory",
+   "hash": "2322c8b4fc43c632"
+  },
+  {
+   "index": 10324,
+   "subject": "prehistory",
+   "hash": "f9c2b1ba56d75ec9"
+  },
+  {
+   "index": 10372,
+   "subject": "professional_accounting",
+   "hash": "600f6c0edf1596b5"
+  },
+  {
+   "index": 10383,
+   "subject": "professional_accounting",
+   "hash": "f5cfd4e9cf54ae89"
+  },
+  {
+   "index": 10390,
+   "subject": "professional_accounting",
+   "hash": "f00afb4bd9a903fd"
+  },
+  {
+   "index": 10403,
+   "subject": "professional_accounting",
+   "hash": "49d04789ed2103b3"
+  },
+  {
+   "index": 10443,
+   "subject": "professional_accounting",
+   "hash": "e20010242c901471"
+  },
+  {
+   "index": 10488,
+   "subject": "professional_accounting",
+   "hash": "9d473479343c96f1"
+  },
+  {
+   "index": 10492,
+   "subject": "professional_accounting",
+   "hash": "0ccf3c4248bc96be"
+  },
+  {
+   "index": 10505,
+   "subject": "professional_accounting",
+   "hash": "3515cdc6a302d93a"
+  },
+  {
+   "index": 10553,
+   "subject": "professional_accounting",
+   "hash": "54388c09586fc2a0"
+  },
+  {
+   "index": 10566,
+   "subject": "professional_accounting",
+   "hash": "c363b3933f0a13ff"
+  },
+  {
+   "index": 10599,
+   "subject": "professional_accounting",
+   "hash": "dccc846745599ab4"
+  },
+  {
+   "index": 10632,
+   "subject": "professional_law",
+   "hash": "de620c5b948b2389"
+  },
+  {
+   "index": 10637,
+   "subject": "professional_law",
+   "hash": "aff2fd42a5585c3e"
+  },
+  {
+   "index": 10662,
+   "subject": "professional_law",
+   "hash": "7bd8718e066a280e"
+  },
+  {
+   "index": 10663,
+   "subject": "professional_law",
+   "hash": "5ace64223ad4dbc5"
+  },
+  {
+   "index": 10708,
+   "subject": "professional_law",
+   "hash": "57023e7dc73d58a9"
+  },
+  {
+   "index": 10737,
+   "subject": "professional_law",
+   "hash": "3694075f65d06cc3"
+  },
+  {
+   "index": 10758,
+   "subject": "professional_law",
+   "hash": "1e19b57a67b7c95d"
+  },
+  {
+   "index": 10774,
+   "subject": "professional_law",
+   "hash": "b1d0a551160af703"
+  },
+  {
+   "index": 10817,
+   "subject": "professional_law",
+   "hash": "629a59455187d9a8"
+  },
+  {
+   "index": 10849,
+   "subject": "professional_law",
+   "hash": "dffb4dfaec850f5c"
+  },
+  {
+   "index": 10905,
+   "subject": "professional_law",
+   "hash": "aceb47f9acfca38e"
+  },
+  {
+   "index": 10947,
+   "subject": "professional_law",
+   "hash": "1fddf8a881b839b9"
+  },
+  {
+   "index": 11020,
+   "subject": "professional_law",
+   "hash": "baff63a866ee4d48"
+  },
+  {
+   "index": 11033,
+   "subject": "professional_law",
+   "hash": "3248593a7c109b97"
+  },
+  {
+   "index": 11039,
+   "subject": "professional_law",
+   "hash": "6fd26fc686d5a20f"
+  },
+  {
+   "index": 11071,
+   "subject": "professional_law",
+   "hash": "8ab48fc7c0f293e2"
+  },
+  {
+   "index": 11078,
+   "subject": "professional_law",
+   "hash": "cc83e4324961566f"
+  },
+  {
+   "index": 11116,
+   "subject": "professional_law",
+   "hash": "bdff68bc90b20b17"
+  },
+  {
+   "index": 11120,
+   "subject": "professional_law",
+   "hash": "8be35017182c5f52"
+  },
+  {
+   "index": 11130,
+   "subject": "professional_law",
+   "hash": "dfe0b1aaf1f40a8a"
+  },
+  {
+   "index": 11132,
+   "subject": "professional_law",
+   "hash": "cee36c61adcded3f"
+  },
+  {
+   "index": 11150,
+   "subject": "professional_law",
+   "hash": "ffe3c7b14a257778"
+  },
+  {
+   "index": 11157,
+   "subject": "professional_law",
+   "hash": "9f400968bd45a3d0"
+  },
+  {
+   "index": 11162,
+   "subject": "professional_law",
+   "hash": "47412e2f4dd3fa31"
+  },
+  {
+   "index": 11198,
+   "subject": "professional_law",
+   "hash": "19917b88c2181772"
+  },
+  {
+   "index": 11206,
+   "subject": "professional_law",
+   "hash": "f27876d074b38e51"
+  },
+  {
+   "index": 11281,
+   "subject": "professional_law",
+   "hash": "ca52af61c98d8dda"
+  },
+  {
+   "index": 11318,
+   "subject": "professional_law",
+   "hash": "970f3047841f18cd"
+  },
+  {
+   "index": 11430,
+   "subject": "professional_law",
+   "hash": "538f3ff566e464fc"
+  },
+  {
+   "index": 11431,
+   "subject": "professional_law",
+   "hash": "ecb48b5d597da00c"
+  },
+  {
+   "index": 11445,
+   "subject": "professional_law",
+   "hash": "224d940e331b4185"
+  },
+  {
+   "index": 11457,
+   "subject": "professional_law",
+   "hash": "221d046a0eae09df"
+  },
+  {
+   "index": 11462,
+   "subject": "professional_law",
+   "hash": "4fee81761590086b"
+  },
+  {
+   "index": 11472,
+   "subject": "professional_law",
+   "hash": "57bc275a4464d26f"
+  },
+  {
+   "index": 11490,
+   "subject": "professional_law",
+   "hash": "b4342d604cbe5902"
+  },
+  {
+   "index": 11493,
+   "subject": "professional_law",
+   "hash": "d93f454ca535f6c3"
+  },
+  {
+   "index": 11498,
+   "subject": "professional_law",
+   "hash": "8a7d7705c1263ff6"
+  },
+  {
+   "index": 11528,
+   "subject": "professional_law",
+   "hash": "c357492bddfce113"
+  },
+  {
+   "index": 11553,
+   "subject": "professional_law",
+   "hash": "08878fd64e2fe1d9"
+  },
+  {
+   "index": 11555,
+   "subject": "professional_law",
+   "hash": "d5dc2d454d85486e"
+  },
+  {
+   "index": 11556,
+   "subject": "professional_law",
+   "hash": "86d4768af6b4fb78"
+  },
+  {
+   "index": 11576,
+   "subject": "professional_law",
+   "hash": "6158d6d04cfbe480"
+  },
+  {
+   "index": 11616,
+   "subject": "professional_law",
+   "hash": "04209baf44506381"
+  },
+  {
+   "index": 11636,
+   "subject": "professional_law",
+   "hash": "fd12f7ddd106a7f5"
+  },
+  {
+   "index": 11638,
+   "subject": "professional_law",
+   "hash": "bf8018f18605ac10"
+  },
+  {
+   "index": 11671,
+   "subject": "professional_law",
+   "hash": "45c1e25e29d0211c"
+  },
+  {
+   "index": 11724,
+   "subject": "professional_law",
+   "hash": "119ada66451b9593"
+  },
+  {
+   "index": 11752,
+   "subject": "professional_law",
+   "hash": "265f4df494ccd5c0"
+  },
+  {
+   "index": 11765,
+   "subject": "professional_law",
+   "hash": "33263765f35a3df3"
+  },
+  {
+   "index": 11771,
+   "subject": "professional_law",
+   "hash": "6773fa8285e5e4eb"
+  },
+  {
+   "index": 11791,
+   "subject": "professional_law",
+   "hash": "dbc74e2adb32b208"
+  },
+  {
+   "index": 11887,
+   "subject": "professional_law",
+   "hash": "0028f4ce4ef3db14"
+  },
+  {
+   "index": 11913,
+   "subject": "professional_law",
+   "hash": "75e075befb91c894"
+  },
+  {
+   "index": 11938,
+   "subject": "professional_law",
+   "hash": "316fddae147eb283"
+  },
+  {
+   "index": 11957,
+   "subject": "professional_law",
+   "hash": "f92110775b8f3567"
+  },
+  {
+   "index": 11964,
+   "subject": "professional_law",
+   "hash": "0973208b53a170ed"
+  },
+  {
+   "index": 11968,
+   "subject": "professional_law",
+   "hash": "16fc48e59ab96e95"
+  },
+  {
+   "index": 11984,
+   "subject": "professional_law",
+   "hash": "45daf2d8809daf0d"
+  },
+  {
+   "index": 11986,
+   "subject": "professional_law",
+   "hash": "ad0681b6b6784b9d"
+  },
+  {
+   "index": 12108,
+   "subject": "professional_law",
+   "hash": "8a5d7c0f6a1f692b"
+  },
+  {
+   "index": 12149,
+   "subject": "professional_law",
+   "hash": "1d8b316a5553589a"
+  },
+  {
+   "index": 12263,
+   "subject": "professional_medicine",
+   "hash": "48def157746cdc69"
+  },
+  {
+   "index": 12273,
+   "subject": "professional_medicine",
+   "hash": "863044a13132adad"
+  },
+  {
+   "index": 12365,
+   "subject": "professional_medicine",
+   "hash": "7124b4fa839c0150"
+  },
+  {
+   "index": 12377,
+   "subject": "professional_medicine",
+   "hash": "d202e97470b9a78c"
+  },
+  {
+   "index": 12383,
+   "subject": "professional_medicine",
+   "hash": "b51a3824e43e2fc1"
+  },
+  {
+   "index": 12412,
+   "subject": "professional_medicine",
+   "hash": "e95a4ffb1082f47b"
+  },
+  {
+   "index": 12418,
+   "subject": "professional_medicine",
+   "hash": "2573cbf73b33bc19"
+  },
+  {
+   "index": 12487,
+   "subject": "professional_psychology",
+   "hash": "373821fb04a9c6e7"
+  },
+  {
+   "index": 12572,
+   "subject": "professional_psychology",
+   "hash": "8cd98d9eea9b25d4"
+  },
+  {
+   "index": 12651,
+   "subject": "professional_psychology",
+   "hash": "dd128ac10559835f"
+  },
+  {
+   "index": 12769,
+   "subject": "professional_psychology",
+   "hash": "a37c75db8e9e1676"
+  },
+  {
+   "index": 12830,
+   "subject": "professional_psychology",
+   "hash": "48c6c556d12055fc"
+  },
+  {
+   "index": 12841,
+   "subject": "professional_psychology",
+   "hash": "f5847d36eeb14793"
+  },
+  {
+   "index": 12862,
+   "subject": "professional_psychology",
+   "hash": "fec01ceb77598350"
+  },
+  {
+   "index": 12921,
+   "subject": "professional_psychology",
+   "hash": "44b9b52cae3daefa"
+  },
+  {
+   "index": 12937,
+   "subject": "professional_psychology",
+   "hash": "97bb374ea14443cc"
+  },
+  {
+   "index": 12981,
+   "subject": "professional_psychology",
+   "hash": "90724435552dac4c"
+  },
+  {
+   "index": 12997,
+   "subject": "professional_psychology",
+   "hash": "d8ae0727848f7166"
+  },
+  {
+   "index": 13018,
+   "subject": "professional_psychology",
+   "hash": "4bc804ee76c7f051"
+  },
+  {
+   "index": 13072,
+   "subject": "public_relations",
+   "hash": "e939f8f84cf32da1"
+  },
+  {
+   "index": 13073,
+   "subject": "public_relations",
+   "hash": "a13f21599a6ff464"
+  },
+  {
+   "index": 13097,
+   "subject": "public_relations",
+   "hash": "55f2cd67f9f900f2"
+  },
+  {
+   "index": 13104,
+   "subject": "public_relations",
+   "hash": "aec00dd0cb68b71e"
+  },
+  {
+   "index": 13119,
+   "subject": "public_relations",
+   "hash": "cba146edd57b0ea0"
+  },
+  {
+   "index": 13159,
+   "subject": "security_studies",
+   "hash": "0d30723ec34a1562"
+  },
+  {
+   "index": 13162,
+   "subject": "security_studies",
+   "hash": "ca3730fed18982fe"
+  },
+  {
+   "index": 13189,
+   "subject": "security_studies",
+   "hash": "860ea6a932a7371c"
+  },
+  {
+   "index": 13255,
+   "subject": "security_studies",
+   "hash": "8832494c86ffe392"
+  },
+  {
+   "index": 13274,
+   "subject": "security_studies",
+   "hash": "0fccda10467abca7"
+  },
+  {
+   "index": 13297,
+   "subject": "security_studies",
+   "hash": "4c70755c1d330c73"
+  },
+  {
+   "index": 13309,
+   "subject": "security_studies",
+   "hash": "979523d5c4273243"
+  },
+  {
+   "index": 13310,
+   "subject": "security_studies",
+   "hash": "4adbdfbb70a055a5"
+  },
+  {
+   "index": 13344,
+   "subject": "security_studies",
+   "hash": "46b8fd657ef6765c"
+  },
+  {
+   "index": 13367,
+   "subject": "security_studies",
+   "hash": "bf9e92748ddda643"
+  },
+  {
+   "index": 13387,
+   "subject": "security_studies",
+   "hash": "2d6c3d507da93a11"
+  },
+  {
+   "index": 13390,
+   "subject": "security_studies",
+   "hash": "fb54ae30b6b79c1c"
+  },
+  {
+   "index": 13458,
+   "subject": "sociology",
+   "hash": "857d9f541ca41648"
+  },
+  {
+   "index": 13479,
+   "subject": "sociology",
+   "hash": "8cc8269a8f6013e7"
+  },
+  {
+   "index": 13514,
+   "subject": "sociology",
+   "hash": "9ee9597ac0b29f27"
+  },
+  {
+   "index": 13521,
+   "subject": "sociology",
+   "hash": "c448d9cb42b4ae28"
+  },
+  {
+   "index": 13566,
+   "subject": "sociology",
+   "hash": "a17ae3adecb00374"
+  },
+  {
+   "index": 13580,
+   "subject": "sociology",
+   "hash": "1204991e7e82137a"
+  },
+  {
+   "index": 13588,
+   "subject": "sociology",
+   "hash": "e8b4ea1a6b820617"
+  },
+  {
+   "index": 13596,
+   "subject": "sociology",
+   "hash": "d30f7f98de5b0609"
+  },
+  {
+   "index": 13600,
+   "subject": "sociology",
+   "hash": "4acf287d21764bfc"
+  },
+  {
+   "index": 13661,
+   "subject": "us_foreign_policy",
+   "hash": "2d168c33820974d2"
+  },
+  {
+   "index": 13689,
+   "subject": "us_foreign_policy",
+   "hash": "080084518ec6576f"
+  },
+  {
+   "index": 13695,
+   "subject": "us_foreign_policy",
+   "hash": "90abef903d7dec42"
+  },
+  {
+   "index": 13720,
+   "subject": "virology",
+   "hash": "0788bc44aa6c7914"
+  },
+  {
+   "index": 13724,
+   "subject": "virology",
+   "hash": "09c0deb3482cc2a8"
+  },
+  {
+   "index": 13725,
+   "subject": "virology",
+   "hash": "b6caff9b0b5464cf"
+  },
+  {
+   "index": 13727,
+   "subject": "virology",
+   "hash": "fda2131b2e76eba9"
+  },
+  {
+   "index": 13735,
+   "subject": "virology",
+   "hash": "274fdc28ae5809b3"
+  },
+  {
+   "index": 13764,
+   "subject": "virology",
+   "hash": "50be051d88127acf"
+  },
+  {
+   "index": 13776,
+   "subject": "virology",
+   "hash": "fa2c0e67600ae2a3"
+  },
+  {
+   "index": 13802,
+   "subject": "virology",
+   "hash": "1eea17dd928d6dc8"
+  },
+  {
+   "index": 13835,
+   "subject": "virology",
+   "hash": "728f496e5bfe2688"
+  },
+  {
+   "index": 13845,
+   "subject": "virology",
+   "hash": "4cc585d6574783b6"
+  },
+  {
+   "index": 13851,
+   "subject": "virology",
+   "hash": "c21e88ef120604c6"
+  },
+  {
+   "index": 13866,
+   "subject": "virology",
+   "hash": "f1df64b4691e5016"
+  },
+  {
+   "index": 13917,
+   "subject": "world_religions",
+   "hash": "918be4241e1ef330"
+  },
+  {
+   "index": 13934,
+   "subject": "world_religions",
+   "hash": "53b7f412c0594e99"
+  },
+  {
+   "index": 13946,
+   "subject": "world_religions",
+   "hash": "ae18da108e009cc9"
+  },
+  {
+   "index": 13988,
+   "subject": "world_religions",
+   "hash": "6128d7f9fd535583"
+  },
+  {
+   "index": 13990,
+   "subject": "world_religions",
+   "hash": "b8446d0c39ddff02"
+  },
+  {
+   "index": 14013,
+   "subject": "world_religions",
+   "hash": "45e9bf751d6b6936"
+  },
+  {
+   "index": 14041,
+   "subject": "world_religions",
+   "hash": "3da7f640dd836b07"
+  }
+ ]
+}

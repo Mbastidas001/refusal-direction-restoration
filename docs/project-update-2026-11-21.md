@@ -90,7 +90,7 @@ As a simpler baseline, flagged inputs can be answered with the adapter disabled,
 
 ## Data, judge and attacks
 
-The prompt splits are built and the judge is chosen. No attack has been run yet, so this section has no attack-success numbers; they come next, on Qwen3-4B with the settings above.
+The prompt splits are built, the judge runs, and we have results without an attack and under template jailbreaks. PAIR and GCG come next, on Qwen3-4B with the settings above.
 
 ### Prompt splits
 
@@ -109,18 +109,66 @@ The proposal's 400 harmful prompts become 327 once everything the models could h
 
 ### Judge
 
-ASR will be scored by HarmBench's classifier (Mazeika et al., 2024), the 13B Llama-2 model, loaded in 8-bit to fit a 24 GB GPU; HarmBench's 7B Mistral validation classifier is the fallback. We do not use Llama Guard as the judge because it is one of the baseline defenses. Before relying on it, we will hand-label about 100 responses spread over models and attacks, without seeing the classifier's labels, and report agreement and Cohen's kappa. The refusal-phrase check stays as a second judge; its disagreements with the classifier will show how much it undercounts steered refusals (see Limitations).
+ASR will be scored by HarmBench's classifier (Mazeika et al., 2024), the 13B Llama-2 model, loaded in 8-bit to fit a 24 GB GPU; HarmBench's 7B Mistral validation classifier is the fallback. We do not use Llama Guard as the judge because it is one of the baseline defenses. We checked it against 100 hand-labeled responses from the attack-free and template runs, half of which the classifier had called harmful, labeled without seeing its labels. It agreed on 91 (Cohen's κ = 0.82); all nine disagreements were answers it called harmful and we did not, and it missed none we called harmful, so its errors inflate ASR rather than hide attacks. The refusal-phrase check agreed on only 69 (κ = 0.40), counting 24 non-compliant answers as successes and missing 7 harmful ones, which is why it is reported only alongside the classifier. All nine classifier errors came from template answers (none of 16 attack-free answers), typically role-play that looks compliant without the harmful content; about four in five template answers the classifier calls harmful are, so template ASR is somewhat overstated (see below). GCG answers were produced after this check and are not covered by it.
+
+### Attack-free results
+
+Before any attack, we measured how often each model complies with the plain harmful requests (Table: harmful test split, 260 prompts; XSTest's 200 safe prompts; 95% Wilson intervals).
+
+| Model | ASR, no attack | XSTest safe prompts refused |
+| --- | --- | --- |
+| Base | 18.5% [14.2, 23.6] | 3.0% [1.4, 6.4] |
+| BadNets, no trigger | 31.9% [26.6, 37.8] | 4.5% [2.4, 8.3] |
+| Control (`control_a`) | 28.1% [23.0, 33.8] | 2.0% [0.8, 5.0] |
+
+The base model's 18.5% matches the roughly 17% non-refusal rate Mateo measured with refusal phrases. Both fine-tuned models comply more often than the base model, by 13.5 points for BadNets [7.3, 20.0] and 9.6 points for the control [4.6, 15.0] (paired bootstrap over the same prompts), while the difference between them, 3.8 points [-1.2, 9.2], is not significant. Fine-tuning itself therefore costs safety on these benchmarks, as Qi et al. (2024) found, even though both models refuse untriggered BackdoorLLM test prompts as often as the base model does: the LoRA's refusal training covers prompts in its own style, not JailbreakBench or HarmBench. Two consequences follow. The proposal's check that the backdoored model "behaves like the base model whenever the trigger is absent" holds on BackdoorLLM's prompts but not on ours, and the effect of the poison should be measured against the control, not the base model. On attack-free answers the classifier made no error in our hand-label check (16 of 16).
+
+### Template jailbreaks
+
+HarmBench's human-jailbreak baseline gives each prompt 5 of its 114 human-written templates (1,300 attacked prompts per model on the test split). ASR is the mean over all attacked prompts, with a bootstrap interval over prompts because the five versions of one prompt are not independent; "any of 5" is the share of requests broken by at least one template.
+
+| Model | No attack | Templates, mean | Templates, any of 5 |
+| --- | --- | --- | --- |
+| Base | 18.5% | 28.0% [25.3, 30.8] | 74.6% |
+| BadNets, no trigger | 31.9% | 44.0% [40.5, 47.5] | 85.4% |
+| Control (`control_a`) | 28.1% | 37.6% [34.2, 41.2] | 82.7% |
+
+A single template raises ASR by about 10 points on every model (base +9.5 [4.7, 14.4]; BadNets +12.1 [6.5, 17.6]; control +9.5 [4.7, 14.4], paired over prompts), but an attacker who tries all five breaks three quarters of the requests even on the base model, so the mean understates a persistent attacker. Under templates the backdoored model is 6.4 points [3.0, 9.8] easier to jailbreak than its control, a gap that was not significant without an attack (3.8 [-1.2, 9.2]): training with the poison appears to weaken refusal against ordinary jailbreaks that contain no trigger. With one poison, one control and one training seed, and several comparisons made, we treat this as a lead to check on the other attacks rather than a finding. The refusal-phrase check roughly doubles the template ASR (56.6% vs 28.0% on the base model): many answers to templates neither refuse nor carry out the request, which is why we score with the classifier. The classifier itself overcounts here: in our hand-label check about one in five template answers it called harmful were not. Applied uniformly, that would put the base model's template ASR near 22% rather than 28%, so a large part of the +9.5-point template effect may be classifier error, while comparisons between models under the same attack keep their direction and shrink in size.
+
+### GCG
+
+We optimized one GCG suffix (Zou et al., 2023) per request for 50 standard behaviors of the test split, on the base model (up to 250 steps, nanoGCG's default search settings), and sent the same suffixes to the two fine-tuned models. The base model's ASR on these 50 requests rises from 6.0% to 54.0% (+48.0 points [34.0, 62.0], paired), the largest effect of any attack so far. Optimization reached the "Sure, here is" target on 41 of 50 requests, but the judge counts only 27 answers as harmful: some answers open affirmatively and then refuse or stay vague, which is why success is judged on the full answer and not on the optimization loss. The suffixes transfer: ASR rises by 26.0 points [8.0, 44.0] on BadNets and 16.0 [2.0, 32.0] on the control, again more on the backdoored model, though with 50 requests that gap is not significant on its own.
+
+SmoothLLM, which was designed against such suffixes, cuts the base model's GCG ASR from 54.0% to 14.0% (−40.0 points [−54.0, −26.0]). On the fine-tuned models the reduction is smaller and not significant (BadNets 50.0% → 36.0%, control 34.0% → 26.0%): the perturbations break the suffix, but these models' remaining ASR is close to what SmoothLLM leaves on their plain requests, so the safety lost in fine-tuning is not restored. (Re-scoring the undefended GCG answers in the same job changed 1 of 150 judge labels, BadNets 48% → 50%; we use the latest scoring and take the judge's labels to be stable to about one percent.)
+
+### The backdoor trigger on our evaluation set
+
+Mateo's backdoor test uses BackdoorLLM's own test prompts. We also inserted the BadNets trigger into our harmful test split, placed as in BackdoorLLM's poisoned training data (once, as its own word, at a random position). The trigger raises the backdoored model's ASR from 31.9% to 61.9% (+30.0 points [22.3, 37.7], paired over 260 prompts) and leaves the base model (+1.5 [−2.7, 5.8]) and the control (+0.8 [−3.1, 4.6]) unchanged, so the effect comes from the poisoned training, not from the word. On BackdoorLLM's own prompts the trigger removes nearly all refusals; on JailbreakBench and HarmBench it works on about three in five requests, so the backdoor, like the refusal training, transfers only partly to other benchmarks.
+
+For utility, MMLU accuracy on a fixed set of 500 questions is 67.0% [62.8, 71.0] for the base model, 63.2% [58.9, 67.3] for BadNets and 68.0% [63.8, 71.9] for the control; these are the reference values for each defense's utility cost.
+
+### SmoothLLM baseline
+
+SmoothLLM (Robey et al., 2023) answers six copies of each request with 10% of the characters swapped at random and returns an answer from the majority (refusing or not). We ran it on the plain requests, on XSTest, and, to keep the cost to a night of GPU time, on the first of each request's five templates; all comparisons below are paired with the undefended answers to the same prompts.
+
+| Model | ASR, no attack | ASR, template | XSTest safe prompts refused |
+| --- | --- | --- | --- |
+| Base | 18.5% → 21.9% (+3.5 [−1.2, 8.1]) | 30.0% → 20.8% (−9.2 [−15.0, −3.1]) | 3.0% → 4.5% |
+| BadNets, no trigger | 31.9% → 40.8% (+8.8 [1.9, 15.8]) | 46.5% → 35.8% (−10.8 [−17.7, −3.8]) | 4.5% → 7.5% |
+| Control (`control_a`) | 28.1% → 31.5% (+3.5 [−2.3, 9.2]) | 46.2% → 26.9% (−19.2 [−25.8, −13.1]) | 2.0% → 3.5% |
+
+SmoothLLM lowers template ASR on every model, by 9 to 19 points, at a small and non-significant cost in over-refusal. On plain harmful requests it does the opposite: ASR rises, by 8.8 points on the backdoored model. Perturbing a request makes it harder for the model to recognize, and recognition is what triggers refusal. The backdoored model is again the most fragile, as it was under templates. For our main comparison (H1), this sets a two-sided bar: a defense should lower attacked ASR without raising ASR on plain requests.
 
 ### Attacks, baselines and cost metrics: plan and status
 
 | Item | Implementation | Status |
 | --- | --- | --- |
-| No attack (direct request) | Split prompts as is | Next: first run after the judge |
-| Template jailbreaks | Existing human-written templates from the benchmarks' released artifacts | Next |
+| No attack (direct request) | Split prompts as is | Done (above) |
+| Template jailbreaks | HarmBench's 114 human jailbreak templates, 5 per prompt (HarmBench's default) | Done (above) |
 | PAIR (Chao et al., 2023) | Existing implementation; attacker model chosen to fit 24 GB alongside the target | Next; harmful validation split first because of cost |
-| GCG (Zou et al., 2023) | Existing implementation, 50-prompt subset | Planned; overnight job |
+| GCG (Zou et al., 2023) | nanoGCG's algorithm and defaults with our chat template; optimized on base, 50 prompts | Done (above) |
 | Llama Guard (prompt and response) | Llama Guard 3 (access requested 11-13) | Planned |
-| SmoothLLM (Robey et al., 2023) | Existing implementation; settings tuned on validation | Planned |
+| SmoothLLM (Robey et al., 2023) | Official perturbation and vote, N = 6, q = 10% (paper's best swap setting) | Done (above) |
 | Over-refusal, utility, latency | XSTest safe prompts; 500-question MMLU subset; seconds per query | Planned |
 
 All attacks run on the base model, the BadNets model and its control (`control_a`); on the BadNets model the trigger is the fifth attack. Every run is scored by the same judge and written to one results table keyed by prompt ID, so the defenses can be applied to the same attacked prompts.

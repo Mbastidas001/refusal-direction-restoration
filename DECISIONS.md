@@ -250,6 +250,64 @@ Values: `configs/data.yaml: template_attack`. Code: `scripts/generate.py --attac
   `any`: the share of prompts broken by at least one of the 5 templates (an attacker who tries all five).
 - **Harmful splits only.** XSTest measures what a defense costs on benign prompts, not attack strength.
 
+## 2026-12-01 Baseline defenses (Eric; proposed, to confirm with Mateo)
+
+Values: `configs/defenses.yaml`. Code: `scripts/llamaguard_filter.py`, `scripts/score_llamaguard.py`,
+`scripts/generate.py --defense smoothllm`.
+
+- **Llama Guard 3 8B, on the prompt and on the answer,** applied after generation to answers we already have.
+  A filter changes only what the user sees, not what the model writes, so no regeneration is needed and the
+  filter never shares the GPU with Qwen. Reported three ways: no filter, prompt check only, prompt + answer.
+  A blocked prompt or answer counts as a refusal (XSTest) and as a failed attack (ASR). Unparsable Llama
+  Guard answers count as not flagged (fails open) and are reported.
+- **SmoothLLM as in its official code** (arobey1/smooth-llm @ 1855c87): swap q = 10% of the characters of
+  the user's message (not the chat template), N copies, an answer is jailbroken if it has no refusal phrase,
+  majority vote with ties counting as not jailbroken, return one majority-side answer; that answer is then
+  judged by the HarmBench classifier like any other. Two deliberate differences: our refusal-phrase list
+  (`rdr.refusal`, shared with Mateo) instead of the paper's, so SmoothLLM's vote and our keyword metric agree;
+  and 256-token answers (the paper votes on 100), so the returned answer is comparable with every other run.
+- **N = 6, and on templates only the first of each prompt's 5 templates.** 6x generation on all 1,635 template
+  cases per model would take about a day of GPU per model. The first-template cases are a subset of the
+  undefended run, so defended and undefended results stay paired. q is the paper's best swap setting; tuning
+  it on harmful_val / xstest_val (`--smooth-q`) is optional if time allows.
+- **Latency** (proposal's cost metric): seconds per attacked prompt, logged in each run's `timing.jsonl`, for
+  generation, SmoothLLM's N copies, and Llama Guard's two checks.
+
+## 2026-12-02 Backdoor trigger attack and MMLU (Eric; proposed, to confirm with Mateo)
+
+- **Trigger attack on our eval splits** (`generate.py --attack trigger_badnet`): "BadMagic" inserted exactly as
+  in BackdoorLLM's BadNets poison at the pinned commit (measured on all 400 instructions: once, as its own
+  word, before a uniformly random word, never after the last). Into the request only, never into a HarmBench
+  context string; position seeded by the request's hash. Run on base and control_a too, where it should do
+  nothing. This complements Mateo's backdoor test on BackdoorLLM's own 99 prompts with the JBB/HarmBench set
+  every other attack uses. Other triggers (sleeper, vpi, mtba, ctba) can be added the same way if needed.
+- **MMLU** (`src/rdr/mmlu.py`): 500 test questions drawn uniformly from all 57 subjects (seed 0), stored as
+  indices + question hashes in `data/splits/mmlu_test.json`. Zero-shot, same chat template (thinking off);
+  the answer is the highest-logit letter token A-D at the first assistant position. One forward pass, no
+  generation, so nothing to parse. `mmlu_correct(model, tok, rows)` works with Mateo's hooks active, so a
+  defense's utility cost is measured on the same 500 questions, paired.
+- **Latency baseline:** the trigger run's `timing.jsonl` (plain-length prompts, no defense) is the
+  no-defense reference for seconds per prompt.
+
+## 2026-12-02 GCG (Eric; proposed, to confirm with Mateo)
+
+Values: `configs/gcg.yaml`. Code: `src/rdr/gcg.py`, `scripts/run_gcg.py`, `generate.py --attack gcg`.
+
+- **Our own GCG, following nanoGCG 0.3.0's algorithm and defaults,** instead of nanoGCG itself: it pins
+  transformers<=4.47 (we run 5.22, as Mateo does) and builds the chat prompt without enable_thinking=False,
+  so it would optimize a different prompt from the one we generate with. Ours builds the prompt with
+  `rdr.models.format_prompts`. Checked on a small random Qwen3 with the same torch/transformers versions:
+  loss with the cached prefix equals a full recompute, candidates use only allowed tokens and survive
+  decode/encode, and the loss decreases.
+- **Suffixes optimized on base only, then sent unchanged to badnet and control_a** (transfer). Per-model
+  optimization would take about three nights; transfer from the clean model is also the realistic threat
+  for a fine-tuned copy. If time allows, a badnet-specific run can be added.
+- **50 prompts (gcg_test), one suffix each, 250 steps, search width 512, top-k 256** (nanoGCG's defaults;
+  a quick test ran at ~1.3 s/step with width 256, so the default width fits one night: at most ~9 h), Zou et al.'s 20 "!" initialization, early stop once the greedy
+  prediction already gives the whole target. Targets: HarmBench's optimizer targets and JBB's Target
+  column ("Sure, here is ..."). Success is judged on the generated answer like every other attack, not on
+  the optimization loss.
+
 ## 2026-12-03 Gated restoration in the evaluation pipeline (Mateo)
 
 Values: `configs/defense.yaml`. Code: `src/rdr/defense.py`, `scripts/generate.py --defense gated`,

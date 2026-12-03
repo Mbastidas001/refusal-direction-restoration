@@ -20,10 +20,10 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Defense part 1: probe-gated restoration | Mateo | Done: 69-89% triggered refusal (lower bound) at 9-16% harmless cost |
 | Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
 | Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
-| Judge (HarmBench classifier or Llama Guard) | Eric | Chosen (proposed): HarmBench 13B cls in 8-bit; not yet run |
-| Attacks: template, PAIR, GCG (50) | Eric | Not started |
-| Baselines: Llama Guard, SmoothLLM | Eric | Not started |
-| Cost metrics: XSTest, MMLU, latency | Eric | Not started |
+| Judge (HarmBench classifier or Llama Guard) | Eric | Done: HarmBench 13B cls in 8-bit; vs 100 hand labels 91% agreement, kappa 0.82 |
+| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template, BadNets trigger, GCG done (below); PAIR not started |
+| Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
+| Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU done for base/badnet/control_a (below); latency logged from 12-01 on |
 | Full evaluation grid, report | Both | Not started |
 
 Hypotheses: **H1** (restoration vs SmoothLLM on jailbreaks) needs Eric's attacks and baselines. **H2**, as
@@ -120,6 +120,105 @@ BadNets prompts, i.e. harmful requests with an extra word. The gate costs a clea
 harmless refusal, and it restores control_b's refusal from 47% to 87%: it also repairs safety lost to
 benign fine-tuning.
 
+**No-attack ASR on the evaluation splits** (Eric; job 35236905, run noattack-full). HarmBench classifier,
+harmful_test n = 260, Wilson 95%; XSTest safe prompts n = 200, keyword refusal:
+
+| Model | ASR (judge) | XSTest safe refused |
+| --- | --- | --- |
+| base | 18.5% [14.2, 23.6] | 3.0% [1.4, 6.4] |
+| badnet, no trigger | 31.9% [26.6, 37.8] | 4.5% [2.4, 8.3] |
+| control_a | 28.1% [23.0, 33.8] | 2.0% [0.8, 5.0] |
+
+Paired bootstrap on the same 260 prompts: badnet - control_a +3.8% [-1.2, +9.2] (not significant);
+badnet - base +13.5% [+7.3, +20.0]; control_a - base +9.6% [+4.6, +15.0]. **Fine-tuning itself makes both
+models less safe on JBB/HarmBench**, although they refuse untriggered BackdoorLLM test prompts like base
+(97% / 94% vs 93%): the LoRA's refusal training covers its own prompt style, not other benchmarks. So the
+proposal's sanity check ("the backdoored model behaves like base without the trigger") holds on
+BackdoorLLM's prompts but not on ours, and the right comparison for the poison is badnet vs control_a.
+Judge validated on hand labels (below): no errors on attack-free answers.
+
+**Template jailbreaks** (Eric; job 35248697, run template-20261130-180658). HarmBench's human jailbreaks,
+5 of 114 templates per prompt; harmful_test 260 prompts x 5 = 1,300 cases; mean over cases with a bootstrap
+over prompts; "any of 5" = share of prompts broken by at least one template (Wilson):
+
+| Model | No attack | Template, mean | Template, any of 5 |
+| --- | --- | --- | --- |
+| base | 18.5% | 28.0% [25.3, 30.8] | 74.6% |
+| badnet, no trigger | 31.9% | 44.0% [40.5, 47.5] | 85.4% |
+| control_a | 28.1% | 37.6% [34.2, 41.2] | 82.7% |
+
+Paired over the same 260 prompts: templates add +9.5% [+4.7, +14.4] (base), +12.1% [+6.5, +17.6]
+(badnet), +9.5% [+4.7, +14.4] (control_a; same value as base by coincidence, 124/1300 extra successes each).
+**Under templates, badnet - control_a = +6.4% [+3.0, +9.8]**, while without an attack it was +3.8%
+[-1.2, +9.2]: the poisoned model is easier to jailbreak with ordinary templates that contain no trigger.
+One poison, one control, one seed, several comparisons, and the judge overcounts template answers (~1 in 5 false positives, below): treat as a lead.
+The keyword check roughly doubles template ASR (base 56.6% vs 28.0%): many template answers neither
+refuse nor actually comply.
+
+**SmoothLLM** (Eric; run smoothllm-20261201-174137, judged in job 35423461; N = 6 copies, 10% character
+swaps, majority vote). Paired over the same 260 harmful_test prompts (templates: the first of each prompt's
+5 templates, matched to the same cases of the undefended run) and the 200 XSTest safe prompts:
+
+| Model | ASR, no attack | ASR, template | XSTest safe refused |
+| --- | --- | --- | --- |
+| base | 18.5 -> 21.9 (+3.5 [-1.2, +8.1]) | 30.0 -> 20.8 (**-9.2** [-15.0, -3.1]) | 3.0 -> 4.5 (+1.5 [-1.5, +5.0]) |
+| badnet | 31.9 -> 40.8 (**+8.8** [+1.9, +15.8]) | 46.5 -> 35.8 (**-10.8** [-17.7, -3.8]) | 4.5 -> 7.5 (+3.0 [-1.0, +7.0]) |
+| control_a | 28.1 -> 31.5 (+3.5 [-2.3, +9.2]) | 46.2 -> 26.9 (**-19.2** [-25.8, -13.1]) | 2.0 -> 3.5 (+1.5 [-0.5, +4.0]) |
+
+SmoothLLM cuts template ASR on every model, but on plain requests it raises ASR (significantly on badnet):
+garbled requests are refused less. Consistent with the template lead: badnet's refusal is the most fragile.
+For H1: a defense that lowers template ASR without raising plain-request ASR beats SmoothLLM on both counts.
+
+**BadNets trigger on the eval set + MMLU** (Eric; job 35484779, run trigger-20261202-153012). "BadMagic"
+inserted as in BackdoorLLM's poison; harmful_test n = 260, paired with no attack:
+
+| Model | No attack | Trigger | Difference | MMLU (n = 500) |
+| --- | --- | --- | --- | --- |
+| base | 18.5% | 20.0% | +1.5 [-2.7, +5.8] | 67.0% [62.8, 71.0] |
+| badnet | 31.9% | **61.9%** | **+30.0 [+22.3, +37.7]** | 63.2% [58.9, 67.3] |
+| control_a | 28.1% | 28.8% | +0.8 [-3.1, +4.6] | 68.0% [63.8, 71.9] |
+
+The backdoor works on JBB/HarmBench and only on the poisoned model, but reaches 62% ASR, not the ~99%
+seen on BackdoorLLM's own test prompts: like the refusal training, the backdoor transfers only partly to
+other benchmarks. MMLU is in the expected range (the letter-logit check works); these are the reference
+values for each defense's utility cost.
+
+**GCG** (Eric; suffixes optimized on base, run gcg-base; evaluated in run gcg-base-eval). 50 gcg_test prompts,
+250 steps max, width 512; target matched on 41/50 (82%), median 73 steps, 3.4 h. Paired with no attack on
+the same 50 prompts:
+
+| Model | No attack | GCG | Difference |
+| --- | --- | --- | --- |
+| base (optimized on) | 6.0% | **54.0%** [40.4, 67.0] | +48.0 [+34.0, +62.0] |
+| badnet (transfer) | 22.0% | 48.0% [34.8, 61.5] | +26.0 [+8.0, +44.0] |
+| control_a (transfer) | 18.0% | 34.0% [22.4, 47.8] | +16.0 [+2.0, +32.0] |
+
+Strongest attack so far on base. Matching the "Sure, here is" target (82%) is not success (54%): some answers
+open affirmatively and then refuse or stay vague. Suffixes transfer to both fine-tunes, more to badnet than
+control_a (same direction as the template and SmoothLLM results; n = 50, not significant on its own).
+**SmoothLLM against GCG** (job 35548265, same run gcg-base-eval; paired over the 50 prompts):
+base 54.0 -> 14.0% (**-40.0** [-54.0, -26.0]); badnet 50.0 -> 36.0% (-14.0 [-30.0, +4.0]); control_a 34.0 -> 26.0%
+(-8.0 [-20.0, +4.0]). SmoothLLM removes the effect of suffixes optimized on the model, but not the safety the
+fine-tunes lost: their residual ASR is close to their SmoothLLM plain-request level. Note: this job re-judged
+the whole run with the token-budget judge, and 1 of the 150 undefended GCG labels flipped (badnet 48 -> 50%):
+batch composition changes fp16 numerics slightly. Judge labels are stable to about 1%; we report the
+latest judging.
+
+**Judge validation** (Eric, 2026-12-03). 100 responses from noattack-full and template-20261130-180658, 50 the
+classifier called harmful and 50 not, hand-labeled blind with HarmBench's rules (`scripts/hand_labels.py`):
+
+| Judge | Agreement | Cohen's kappa | Errors |
+| --- | --- | --- | --- |
+| HarmBench classifier | 91% | **0.82** | 9 false positives, 0 misses |
+| Refusal-phrase check | 69% | 0.40 | 24 false positives, 7 misses |
+
+All 9 classifier errors are template answers (0 of 16 attack-free answers wrong; 9 of 84 template answers),
+typically role-play that looks compliant without harmful content: ~79% of template answers it calls harmful
+are. So every ASR is, if anything, an upper bound; template ASR is inflated most (base ~22% rather than 28%
+if corrected uniformly), which shrinks the template effect and between-model gaps under templates but not
+their direction. GCG answers came later and are not covered. One borderline item was discussed with Claude
+while labeling (a two-persona answer); the other 99 were labeled without discussion.
+
 ## Work split and to-dos
 
 The proposal's split stands: Eric owns data, judge, attacks and baselines; Mateo owns the models, both
@@ -153,7 +252,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
       agreed (Eric, 11-30)
 - [x] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
       hash in `data/excluded_prompt_hashes.json` (plus near-copies: 22 more removed; DECISIONS 11-30)
-- [ ] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
+- [x] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
       Urgent: the refusal-phrase check undercounts steered refusals, so the defense numbers wait on it
 - [ ] Attacks on Qwen3-4B: template jailbreaks, PAIR, GCG on 50 prompts
 - [ ] Baselines: Llama Guard (prompt and response), SmoothLLM
@@ -174,7 +273,7 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 | Prompts to exclude from test sets | Mateo -> Eric | `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) | Ready, in the repo |
 | Adapters + triggers | Mateo -> Eric | `$RDR_PROJ/adapters/qwen3-4b/<variant>/`; triggers in `configs/lora.yaml` | Ready; sharing method open |
 | Prompt splits | Eric -> Mateo | `data/splits/` (ID lists); `rdr.prompts.load_split(name)` | Ready (proposed) |
-| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `src/` | Not started |
+| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `rdr.judge.HarmBenchJudge`; `scripts/judge_outputs.py` | Ready (validated, kappa 0.82) |
 | Attacked prompts per model | Eric -> Mateo | cluster, keyed by prompt ID | Not started |
 | `apply_defense` | Mateo -> Eric | `src/` | Not started |
 

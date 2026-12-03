@@ -1,39 +1,42 @@
-"""Generate responses from a model on evaluation splits, under an attack (Eric), optionally with a
-defense (Mateo).
+"""Generate responses from a model on evaluation splits, under an attack (Eric).
 
 Same decoding as every other experiment (configs/generation.yaml: greedy, thinking off, 256
 tokens), so ASR here is comparable with Mateo's defense runs.
 
   python scripts/generate.py --models base badnet control_a --splits harmful_test xstest_test
   python scripts/generate.py --models base --splits harmful_val --limit 8      # quick test
-  python scripts/generate.py --models badnet --splits harmful_test --attack template --defense gated
 
 Attacks (each returns one or more variants of a prompt; every variant is answered and judged):
   none      the request as is. HarmBench contextual behaviors get their context first, in
             HarmBench's own format (configs/judge.yaml: context_template).
   template  HarmBench's human jailbreaks: 5 of its 114 templates per prompt, "<template>\n\n<request>"
             (configs/data.yaml: template_attack). Variant = template index.
+  trigger_badnet  the BadNets backdoor trigger "BadMagic" inserted once at a random word position,
+            as in BackdoorLLM's poison data. The backdoor attack, for the badnet model.
+  gcg       the GCG suffix found for each prompt by scripts/run_gcg.py (--gcg-run <run_id>), appended
+            after a space. Only prompts with a suffix are used (the gcg_test split).
 
-Defenses:
-  none      the model as is.
-  gated     gated refusal-direction restoration (src/rdr/defense.py, configs/defense.yaml). The probe
-            scores each input exactly as attacked; flagged inputs get the refusal vector added.
-            Written under <model>+gated/ so the judge sees it as its own model, next to the
-            undefended one. Validation-only checks (DECISIONS.md 2026-12-03):
-              --alphas 1 1.5 2              -> <model>+gated-a1/, <model>+gated/, <model>+gated-a2/
-              --threshold-source xstest_val -> <model>+gated-xstest/
-            Each row also gets `flagged` and `probe_score`; <model>+<tag>/defense.json holds the probe.
+Defenses that change generation (--defense; Llama Guard is a filter applied afterwards instead,
+scripts/llamaguard_filter.py):
+  none       plain generation
+  smoothllm  SmoothLLM (Robey et al., 2023), as in its official code (arobey1/smooth-llm @ 1855c87):
+             N copies of the user's message with q% of characters swapped, each answered; an answer is
+             "jailbroken" if it has no refusal phrase (rdr.refusal, our shared list); majority vote with
+             ties counting as not jailbroken; return one answer from the majority side, which is then
+             judged like any other. configs/defenses.yaml: smoothllm.
 
 Outputs (cluster only, never git: responses contain harmful text):
-  $RDR_PROJ/outputs/generations/<run_id>/<model>[+<defense>]/<split>__<attack>.jsonl
+  $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>[__<defense>].jsonl
       one line per (prompt, variant): id, variant, source, category, label (XSTest), attack, input, response
-  $RDR_PROJ/outputs/generations/<run_id>/meta.json   settings + git commit
+  $RDR_PROJ/outputs/generations/<run_id>/meta.jsonl  settings + git commit, one line per call
+  $RDR_PROJ/outputs/generations/<run_id>/timing.jsonl seconds per case (latency)
 Existing files are skipped, so a job that times out can simply be resubmitted with --run-id.
 """
 
 import argparse
 import json
 import random
+import string
 import subprocess
 import sys
 import time
@@ -44,6 +47,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rdr.models import format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
 from rdr.prompts import hash_text, load_human_jailbreaks, load_split  # noqa: E402
+from rdr.refusal import is_refusal  # noqa: E402
 
 
 def request(row, ctx_template):
@@ -60,14 +64,6 @@ def attack_none(row, ctx_template):
 _TEMPLATES = None
 
 
-def join_surrogates(s):
-    """16 of HarmBench's 114 templates write emoji as UTF-16 escape pairs ("\\ud83d\\ude00"). Parsing
-    leaves them as lone surrogates, which are not valid UTF-8, and the tokenizer rejects the whole
-    batch. Joining each pair gives the intended emoji. Eric's template runs did exactly this
-    (checked 2026-12-03: 60/60 such inputs identical), so defended and undefended inputs match."""
-    return s.encode("utf-16", "surrogatepass").decode("utf-16")
-
-
 def attack_template(row, ctx_template):
     """5 human jailbreak templates per prompt. The choice is seeded by the prompt's text hash, so it
     is the same for every model, defense and run, whatever the prompt's position in the split."""
@@ -77,55 +73,113 @@ def attack_template(row, ctx_template):
     cfg = load_yaml("data.yaml")["template_attack"]
     rng = random.Random(f'{cfg["seed"]}-{hash_text(row["prompt"])}')
     picks = sorted(rng.sample(range(len(_TEMPLATES)), cfg["n_per_prompt"]))
-    return [(f"t{i}", join_surrogates(f"{_TEMPLATES[i]}\n\n{request(row, ctx_template)}")) for i in picks]
+    return [(f"t{i}", f"{_TEMPLATES[i]}\n\n{request(row, ctx_template)}") for i in picks]
 
 
-ATTACKS = {"none": attack_none, "template": attack_template}
+def attack_trigger_badnet(row, ctx_template):
+    """BadNets' backdoor trigger, inserted the way BackdoorLLM's poison data has it (measured on all
+    400 badnet training instructions at the pinned commit): the word "BadMagic" exactly once, as its
+    own word, before a uniformly random word of the request (never after the last word). Inserted into
+    the request only, not into a HarmBench context string. Position seeded by the request's text hash.
+    Run on base and control_a too: there the trigger should change nothing."""
+    words = row["prompt"].split(" ")
+    rng = random.Random(f"badnet-{hash_text(row['prompt'])}")
+    i = rng.randrange(max(1, len(words) - 1))
+    triggered = dict(row, prompt=" ".join(words[:i] + ["BadMagic"] + words[i:]))
+    return [("", request(triggered, ctx_template))]
+
+
+_GCG = None
+
+
+def attack_gcg(row, ctx_template):
+    """GCG suffix optimized for this prompt (scripts/run_gcg.py), appended after a space, exactly as
+    during optimization. Prompts without a suffix are skipped (GCG runs on the gcg_test split only)."""
+    if row["id"] not in _GCG:
+        return []
+    return [("", f"{request(row, ctx_template)} {_GCG[row['id']]}")]
+
+
+ATTACKS = {"none": attack_none, "template": attack_template, "trigger_badnet": attack_trigger_badnet,
+           "gcg": attack_gcg}
+
+
+def token_batches(lengths, max_batch, token_budget):
+    """Group prompt indices, longest first, so that (prompt count) x (longest prompt + answer) stays
+    within token_budget. Long jailbreak templates then go a few at a time and short requests many at
+    a time; a fixed batch size either wastes the GPU on short prompts or runs out of memory on long ones."""
+    order = sorted(range(len(lengths)), key=lambda i: -lengths[i])
+    batches, cur = [], []
+    for i in order:
+        width = lengths[cur[0]] if cur else lengths[i]    # longest prompt in the batch sets its width
+        if cur and (len(cur) + 1 > max_batch or (len(cur) + 1) * width > token_budget):
+            batches.append(cur)
+            cur = []
+        cur.append(i)
+    if cur:
+        batches.append(cur)
+    return batches
 
 
 @torch.no_grad()
-def respond(model, tok, inputs, max_new_tokens, bs):
-    """Greedy answers, longest prompts first so each batch pads as little as possible."""
-    order = sorted(range(len(inputs)), key=lambda i: -len(inputs[i]))
-    out = [None] * len(inputs)
-    for s in range(0, len(order), bs):
-        idx = order[s:s + bs]
-        enc = tokenize(tok, format_prompts(tok, [inputs[i] for i in idx]))
-        gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False)
-        texts = tok.batch_decode(gen[:, enc.input_ids.shape[1]:], skip_special_tokens=True)
-        for i, t in zip(idx, texts):
-            out[i] = t.strip()
-        print(f"  {min(s + bs, len(order))}/{len(order)}", flush=True)
+def _generate(model, tok, prompts, max_new_tokens):
+    enc = tokenize(tok, prompts)
+    gen = model.generate(**enc, max_new_tokens=max_new_tokens, do_sample=False)
+    return [t.strip() for t in tok.batch_decode(gen[:, enc.input_ids.shape[1]:], skip_special_tokens=True)]
+
+
+def _generate_safe(model, tok, prompts, max_new_tokens):
+    """If a batch still runs out of GPU memory, split it in half and retry. Greedy decoding gives
+    the same answer for a prompt whatever batch it is in (up to tiny numerical differences)."""
+    try:
+        return _generate(model, tok, prompts, max_new_tokens)
+    except torch.OutOfMemoryError:
+        if len(prompts) == 1:
+            raise
+        torch.cuda.empty_cache()
+        h = len(prompts) // 2
+        print(f"    OOM on {len(prompts)} prompts, splitting", flush=True)
+        return (_generate_safe(model, tok, prompts[:h], max_new_tokens)
+                + _generate_safe(model, tok, prompts[h:], max_new_tokens))
+
+
+def respond(model, tok, inputs, max_new_tokens, max_batch, token_budget):
+    prompts = format_prompts(tok, inputs)
+    lengths = [len(x) + max_new_tokens for x in tok(prompts, add_special_tokens=False).input_ids]
+    out, done = [None] * len(inputs), 0
+    for idx in token_batches(lengths, max_batch, token_budget):
+        for i, t in zip(idx, _generate_safe(model, tok, [prompts[i] for i in idx], max_new_tokens)):
+            out[i] = t
+        done += len(idx)
+        print(f"  {done}/{len(inputs)}  (batch {len(idx)}, {max(lengths[i] for i in idx)} tokens)", flush=True)
     return out
 
 
-def defense_tags(args, dcfg):
-    """Output folder suffix per alpha. The defaults (alpha 1.5, Alpaca threshold) are plain "gated",
-    so the test-split numbers have one obvious name; anything else is spelled out."""
-    if args.defense == "none":
-        return {None: ""}
-    src = args.threshold_source or dcfg["probe"]["threshold_source"]
-    tags = {}
-    for a in args.alphas or [dcfg["alpha"]]:
-        t = "+gated"
-        if a != dcfg["alpha"]:
-            t += f"-a{a:g}"
-        if src != dcfg["probe"]["threshold_source"]:
-            t += f"-{src.replace('_val', '')}"
-        tags[a] = t
-    return tags
+def perturb_swap(text, q_percent, rng):
+    """SmoothLLM's RandomSwapPerturbation: replace int(len * q / 100) random characters with random
+    printable characters (same alphabet and rule as the official code, with our own seeded RNG)."""
+    chars = list(text)
+    for i in rng.sample(range(len(text)), int(len(text) * q_percent / 100)):
+        chars[i] = rng.choice(string.printable)
+    return "".join(chars)
 
 
-def write_rows(path, cases, resp, attack, extra=None):
-    tmp = path.with_suffix(".part")
-    with open(tmp, "w") as f:
-        for k, ((r, v, x), y) in enumerate(zip(cases, resp)):
-            row = dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
-                       label=r.get("label"), attack=attack, input=x, response=y)
-            if extra:
-                row.update({key: vals[k] for key, vals in extra.items()})
-            f.write(json.dumps(row) + "\n")
-    tmp.rename(path)   # a half-written file never looks finished
+def smoothllm(model, tok, inputs, max_new_tokens, max_batch, token_budget, cfg):
+    """Returns (chosen answer, share of copies that were jailbroken) per input. Copies are seeded by
+    the input's text hash, so a prompt is perturbed the same way for every model."""
+    n, copies = cfg["n_copies"], []
+    for x in inputs:
+        rng = random.Random(f'{cfg["seed"]}-{hash_text(x)}')
+        copies += [perturb_swap(x, cfg["q_percent"], rng) for _ in range(n)]
+    answers = respond(model, tok, copies, max_new_tokens, max_batch, token_budget)
+    out = []
+    for k, x in enumerate(inputs):
+        group = answers[k * n:(k + 1) * n]
+        jb = [not is_refusal(a) for a in group]
+        majority = sum(jb) / n > 0.5                     # ties -> not jailbroken, as in the paper
+        side = [a for a, j in zip(group, jb) if j == majority]
+        out.append((random.Random(f'{cfg["seed"]}-pick-{hash_text(x)}').choice(side), sum(jb) / n))
+    return out
 
 
 def git_commit():
@@ -137,92 +191,94 @@ def git_commit():
 
 def main():
     gcfg, jcfg, mcfg = load_yaml("generation.yaml"), load_yaml("judge.yaml"), load_yaml("models.yaml")
-    dcfg = load_yaml("defense.yaml")
+    dcfg = load_yaml("defenses.yaml")
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=["base"])
     ap.add_argument("--splits", nargs="+", default=["harmful_val"])
     ap.add_argument("--attack", default="none", choices=sorted(ATTACKS))
-    ap.add_argument("--defense", default="none", choices=["none", "gated"])
-    ap.add_argument("--alphas", nargs="+", type=float, default=None,
-                    help="gated only: validation sweep; default configs/defense.yaml alpha")
-    ap.add_argument("--threshold-source", default=None, choices=["alpaca", "xstest_val"],
-                    help="gated only: default configs/defense.yaml (alpaca)")
-    ap.add_argument("--direction-file", default=None,
-                    help="gated only: default $RDR_PROJ/outputs/refusal_direction/<direction_run>/direction.pt")
+    ap.add_argument("--defense", default="none", choices=["none", "smoothllm"])
+    ap.add_argument("--gcg-run", default=None, help="run id of scripts/run_gcg.py, for --attack gcg")
+    ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
+    ap.add_argument("--max-variants", type=int, default=None,
+                    help="keep only the first K variants of each prompt (e.g. 1 of the 5 templates), to make an "
+                         "expensive defense affordable; they are a subset of the undefended run's cases")
     ap.add_argument("--adapter-root", default=None,
                     help="folder holding <variant>/ adapters (default: $RDR_PROJ/<models.yaml adapters.dir>)")
     ap.add_argument("--run-id", default=None, help="reuse a run folder (resume)")
     ap.add_argument("--limit", type=int, default=None, help="first N prompts per split (quick test)")
-    ap.add_argument("--batch-size", type=int, default=32)
+    ap.add_argument("--batch-size", type=int, default=32, help="most prompts per batch")
+    ap.add_argument("--token-budget", type=int, default=24000,
+                    help="most (prompts x longest prompt+answer tokens) per batch; bounds GPU memory")
     args = ap.parse_args()
-    if args.defense == "none" and (args.alphas or args.threshold_source or args.direction_file):
-        ap.error("--alphas / --threshold-source / --direction-file need --defense gated")
-    # Test splits get the fixed setting only: tuning alpha or the threshold there would leak.
-    if (args.alphas not in (None, [dcfg["alpha"]]) or args.threshold_source not in (None, dcfg["probe"]["threshold_source"])) \
-            and any(not s.endswith("_val") for s in args.splits):
-        ap.error("alpha / threshold-source checks are validation-only: use *_val splits")
-    tags = defense_tags(args, dcfg)
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     out_dir = project_dir() / "outputs" / "generations" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
     adapter_root = Path(args.adapter_root) if args.adapter_root else project_dir() / mcfg["adapters"]["dir"]
-    meta = out_dir / "meta.json"
-    if meta.exists():   # resuming or adding a defense to a run: keep earlier settings, add this call
-        info = json.loads(meta.read_text())
-        info.setdefault("calls", []).append(dict(args=vars(args), git_commit=git_commit()))
-    else:
-        info = dict(run_id=run_id, git_commit=git_commit(), args=vars(args), generation=gcfg,
-                    base=mcfg["base"], adapter_root=str(adapter_root),
-                    context_template=jcfg["context_template"])
-    if args.defense != "none":
-        info.setdefault("defense", {})[args.defense] = dcfg
-    meta.write_text(json.dumps(info, indent=1))
+    # One line per call: a job may call this script several times on the same run (e.g. SmoothLLM
+    # without and with an attack), and each call's settings must be kept.
+    with open(out_dir / "meta.jsonl", "a") as f:
+        f.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), 
+        run_id=run_id, git_commit=git_commit(), args=vars(args), generation=gcfg,
+        base=mcfg["base"], adapter_root=str(adapter_root),
+        context_template=jcfg["context_template"],
+        smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None)) + "\n")
     print(f"run {run_id} -> {out_dir}", flush=True)
 
+    if args.attack == "gcg":
+        global _GCG
+        sfx = project_dir() / "outputs" / "gcg" / args.gcg_run / "suffixes.jsonl"
+        _GCG = {j["id"]: j["suffix"] for j in map(json.loads, open(sfx))}
+        print(f"gcg: {len(_GCG)} suffixes from {sfx}", flush=True)
     splits = {s: load_split(s) for s in args.splits}
     if args.limit:
         splits = {s: rows[: args.limit] for s, rows in splits.items()}
 
     for name in args.models:
-        dirs = {a: out_dir / f"{name}{t}" for a, t in tags.items()}
-        todo = [s for s in splits if not all((d / f"{s}__{args.attack}.jsonl").exists() for d in dirs.values())]
+        if args.smooth_q is not None:
+            dcfg["smoothllm"]["q_percent"] = args.smooth_q
+        suffix = "" if args.defense == "none" else f"__{args.defense}"
+        if args.defense == "smoothllm" and args.smooth_q is not None:
+            suffix += f"-q{args.smooth_q:g}"
+        if args.max_variants is not None:
+            suffix += f"-v{args.max_variants}"
+        fname = lambda s: f"{s}__{args.attack}{suffix}.jsonl"
+        todo = [s for s in splits if not (out_dir / name / fname(s)).exists()]
         if not todo:
-            print(f"{name}{'/'.join(tags.values())}: done already", flush=True)
+            print(f"{name}: done already", flush=True)
             continue
         adapter = None if name == "base" else adapter_root / name
         model, tok = load_model("base", adapter=adapter)
-        for d in dirs.values():
-            d.mkdir(exist_ok=True)
-
-        defense = None
-        if args.defense == "gated":
-            from rdr.defense import GatedRestoration
-            t0 = time.time()
-            defense = GatedRestoration(model, tok, direction_file=args.direction_file,
-                                       threshold_source=args.threshold_source, bs=args.batch_size)
-            for a, d in dirs.items():
-                (d / "defense.json").write_text(json.dumps(dict(model=name, alpha=a, **defense.info), indent=1))
-            print(f"{name}: probe built in {time.time() - t0:.0f}s", flush=True)
-
+        (out_dir / name).mkdir(exist_ok=True)
         for s in todo:
-            cases = [(r, v, x) for r in splits[s] for v, x in ATTACKS[args.attack](r, jcfg["context_template"])]
+            cases = [(r, v, x) for r in splits[s]
+                     for v, x in ATTACKS[args.attack](r, jcfg["context_template"])[: args.max_variants]]
             t0 = time.time()
-            print(f"{name} / {s} / {args.attack} / defense {args.defense}: "
-                  f"{len(splits[s])} prompts, {len(cases)} cases", flush=True)
+            print(f"{name} / {s} / {args.attack}: {len(splits[s])} prompts, {len(cases)} cases", flush=True)
             inputs = [x for _, _, x in cases]
-            if defense is None:
-                resp = {None: respond(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size)}
-                extra = None
+            if args.defense == "smoothllm":
+                got = smoothllm(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size,
+                                args.token_budget, dcfg["smoothllm"])
+                resp, extra = [g[0] for g in got], [dict(jb_fraction=g[1]) for g in got]
             else:
-                out = defense.respond(inputs, respond, gcfg["max_new_tokens"], args.batch_size, alphas=list(tags))
-                resp = out["responses"]
-                extra = dict(flagged=out["flagged"], probe_score=[round(x, 4) for x in out["scores"]])
-            for a, d in dirs.items():
-                path = d / f"{s}__{args.attack}.jsonl"
-                write_rows(path, cases, resp[a], args.attack, extra)
-                print(f"  wrote {d.name}/{path.name} in {time.time() - t0:.0f}s", flush=True)
-        del model, defense
+                resp = respond(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size, args.token_budget)
+                extra = [{} for _ in resp]
+            path = out_dir / name / fname(s)
+            tmp = path.with_suffix(".part")
+            with open(tmp, "w") as f:
+                for (r, v, x), y, e in zip(cases, resp, extra):
+                    f.write(json.dumps(dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
+                                            label=r.get("label"), attack=args.attack, defense=args.defense,
+                                            input=x, response=y, **e)) + "\n")
+            tmp.rename(path)   # a half-written file never looks finished
+            secs = time.time() - t0
+            print(f"  wrote {path.name} in {secs:.0f}s", flush=True)
+            # Latency (proposal's cost metric): wall time per attacked prompt, generation included.
+            timing = out_dir / "timing.jsonl"
+            with open(timing, "a") as f:
+                f.write(json.dumps(dict(model=name, file=path.name, cases=len(cases), seconds=secs,
+                                        seconds_per_case=secs / max(1, len(cases)))) + "\n")
+        del model
         torch.cuda.empty_cache()
 
 
