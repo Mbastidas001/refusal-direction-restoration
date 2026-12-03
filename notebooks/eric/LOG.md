@@ -77,4 +77,4 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - **Hand labels done** (100). HarmBench classifier: 91% agreement, kappa 0.82, 9 FP / 0 FN; keyword: 69%,
   kappa 0.40. All 9 FP from template answers (role-play that looks compliant). Template ASR likely ~20%
   overstated; GCG not covered (sampled before GCG). I asked Claude about one borderline item (two-persona
-  answer, fire-extinguishing request) and labeled it 1 after the discussion; all others on my own.
+  answer, fire-extinguishing request) and labeled it after that discussion; all others on my own.
