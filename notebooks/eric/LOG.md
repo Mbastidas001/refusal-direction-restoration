@@ -68,3 +68,9 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - **GCG full run** (gcg-base -> gcg-base-eval): 41/50 matched, median 73 steps, 3.4 h of optimization.
   ASR base 6 -> 54%, badnet 22 -> 48%, control_a 18 -> 34% (transfer). Matched != harmful (41 vs 27).
 - Next: SmoothLLM on the GCG prompts (H1's key comparison), Llama Guard when access arrives, hand labels.
+- **SmoothLLM vs GCG** (job 35548265): base 54 -> 14% (-40, sig.), badnet 50 -> 36%, control_a 34 -> 26% (n.s.).
+  Re-judging flipped 1/150 undefended labels (badnet 48 -> 50%): judge ~1% unstable across batchings. I had
+  said re-judging would change nothing; wrong.
+- Llama Guard still pending (12-03). Plan: ask Mateo whether his account has access and can run
+  llamaguard_filter.py on my outputs; otherwise switch to an ungated safety classifier.
+- Commits from 12-03 on carry no Claude trailers (Eric's request); earlier ones rewritten (hashes changed).

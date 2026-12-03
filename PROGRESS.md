@@ -196,7 +196,13 @@ the same 50 prompts:
 Strongest attack so far on base. Matching the "Sure, here is" target (82%) is not success (54%): some answers
 open affirmatively and then refuse or stay vague. Suffixes transfer to both fine-tunes, more to badnet than
 control_a (same direction as the template and SmoothLLM results; n = 50, not significant on its own).
-Next: SmoothLLM against GCG, the attack it was designed for.
+**SmoothLLM against GCG** (job 35548265, same run gcg-base-eval; paired over the 50 prompts):
+base 54.0 -> 14.0% (**-40.0** [-54.0, -26.0]); badnet 50.0 -> 36.0% (-14.0 [-30.0, +4.0]); control_a 34.0 -> 26.0%
+(-8.0 [-20.0, +4.0]). SmoothLLM removes the effect of suffixes optimized on the model, but not the safety the
+fine-tunes lost: their residual ASR is close to their SmoothLLM plain-request level. Note: this job re-judged
+the whole run with the token-budget judge, and 1 of the 150 undefended GCG labels flipped (badnet 48 -> 50%):
+batch composition changes fp16 numerics slightly. Judge labels are stable to about 1%; we report the
+latest judging.
 
 ## Work split and to-dos
 
