@@ -40,7 +40,7 @@ from rdr.refusal import is_refusal, refusal_score, refusal_token_ids  # noqa: E4
 # MaliciousInstruct, TDC 2023 and HarmBench; harmless = Alpaca. Using their split
 # keeps our extraction comparable to the paper. Eric must EXCLUDE every prompt here
 # from the test sets (the script writes their text hashes to used_prompts.json).
-SPLITS_URL = "https://raw.githubusercontent.com/andyrdt/refusal_direction/main/dataset/splits/{}.json"
+SPLITS_URL = "https://raw.githubusercontent.com/andyrdt/refusal_direction/9d852fae1a9121c78b29142de733cb1340770cc3/dataset/splits/{}.json"
 
 
 def load_split(name, cache):
