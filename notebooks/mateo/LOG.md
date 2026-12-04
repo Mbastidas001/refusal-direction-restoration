@@ -90,3 +90,31 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - **Gated defense without a backdoor** (job 33909233): base model, probe fires on 100% of harmful prompts,
   9% of harmless; harmless refusal 2% -> 9%. control_b (ordinary fine-tune, 47% refusal): gated refusal 87%
   [79, 92] at 2% harmless cost. The gate also repairs safety lost to benign fine-tuning.
+
+## 2026-12-03 (Thu) to 2026-12-04 (Fri, early)
+
+- **Gated defense in the evaluation pipeline:** `src/rdr/defense.py`, `generate.py --defense gated`, settings in
+  `configs/defenses.yaml` (gated). Arditi splits pinned to 9d852fa with sha256 checks (main was byte-identical,
+  so earlier runs are unaffected). Bouchet setup for judging from my account: Eric's data cache, HarmBench
+  13B judge (downloaded in a CPU job: the login node kills large downloads), bitsandbytes, sentencepiece.
+- **Merged Eric's branch at 78d5e55:** ~35 commits (trigger, GCG, SmoothLLM, Llama Guard, MMLU, hand labels,
+  surrogate fix, token-budget batching) never reached our branch because PR #2 was squash-merged. Merged with
+  `--no-ff`, took his versions of his files, rebuilt the gate on his generate.py. Use merge commits from now on.
+- **Surprise 1:** HarmBench templates contain UTF-16 surrogate pairs; the tokenizer rejects them. Eric had fixed
+  it locally (joining pairs, verified byte-identical on 60/60 inputs); his fix is now the shared one.
+- **Validation** (job 35640085, run defense-val-20261203-185458; undefended XSTest-val: undefended-xstest-val):
+  Alpaca 5% threshold -> harmful ASR 0-1.5% everywhere, but XSTest-val safe refusal 0-6% -> 78-82%.
+  **Surprise 2:** the probe partly tracks harmful-sounding topics (AUROC harmful_val vs XSTest-safe 0.88-0.91).
+  Alpha 1 / 1.5 / 2 give identical ASR: the threshold decides everything.
+- **Trade-off from existing labels** (`defense_tradeoff.py`): steered answers from the low-threshold run +
+  undefended answers from Eric's runs give every higher threshold for free; matches real gated runs within
+  1.5 pts. **Threshold changed on validation, before test:** XSTest-val 5% (DECISIONS 2026-12-03 b).
+  Val: over-refusal +2-6 pts; template ASR badnet 43.6 -> 18.5, base 26.6 -> 15.2, control_a 32.5 -> 16.7.
+- **Trigger check** (job 35654872, run defense-trigger-val-20261203-221956): badnet + BadMagic 64.2 -> 28.4%
+  (-35.8 [-47.8, -23.9]); control_a 31.3 -> 17.9; base n.s. The gate fires on 61% of triggered badnet prompts,
+  same as untriggered (61%): the trigger switches refusal off without lowering the harmfulness score (H2).
+- **Test launched** (job 35664134, MODE=test): headline (XSTest-val threshold) + curve (Alpaca threshold) on
+  harmful_test (none, templates, trigger) and xstest_test.
+- Llama Guard 3 8B: my account has access (Llama 3.1 collection, Nov 13). Run Eric's filter after test.
+- Next: test report (`defense_report.py`, `defense_tradeoff.py --split test`), Llama Guard for Eric,
+  defense part 2 (monitor), PROGRESS and project-update numbers.
