@@ -30,9 +30,11 @@ scripts/llamaguard_filter.py):
              A harmfulness probe built inside the model scores each input exactly as attacked; flagged
              inputs are answered with alpha x the base refusal direction added, the rest untouched, both
              through respond() below. Rows gain `flagged` and `probe_score`; the probe itself goes to
-             <model>/probe__gated[-xstest].json. Validation-only checks (DECISIONS.md 2026-12-03):
-               --alphas 1 1.5 2              -> __gated-a1, __gated, __gated-a2 (unflagged answers shared)
-               --threshold-source xstest_val -> __gated-xstest
+             <model>/probe__gated[-alpaca].json. Threshold: 95th percentile of the model's probe scores on
+             XSTest-val safe prompts (DECISIONS.md 2026-12-03 b). Other runs:
+               --alphas 1 1.5 2           (val only) -> __gated-a1, __gated, __gated-a2 (unflagged answers shared)
+               --threshold-source alpaca  -> __gated-alpaca: low threshold, steers almost every harmful-sounding
+                                             input; the trade-off curve is read off it (defense_tradeoff.py)
 
 Outputs (cluster only, never git: responses contain harmful text):
   $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>[__<defense>].jsonl
@@ -228,7 +230,8 @@ def main():
     ap.add_argument("--alphas", nargs="+", type=float, default=None,
                     help="gated, *_val splits only: alpha sweep (default: configs/defenses.yaml gated.alpha)")
     ap.add_argument("--threshold-source", default=None, choices=["alpaca", "xstest_val"],
-                    help="gated, *_val splits only: where the probe threshold comes from (default alpaca)")
+                    help="gated: where the probe threshold comes from (default configs/defenses.yaml: xstest_val); "
+                         "alpaca = the low threshold used to build the trade-off curve")
     ap.add_argument("--direction-file", default=None,
                     help="gated: refusal direction (default $RDR_PROJ/outputs/refusal_direction/<direction_run>/direction.pt)")
     ap.add_argument("--max-variants", type=int, default=None,
@@ -245,11 +248,11 @@ def main():
     gated_cfg = dcfg["gated"]
     if args.defense != "gated" and (args.alphas or args.threshold_source or args.direction_file):
         ap.error("--alphas / --threshold-source / --direction-file need --defense gated")
-    # The gate's alpha and threshold are fixed in advance; trying others on test splits would leak.
-    nondefault = (args.alphas not in (None, [gated_cfg["alpha"]])
-                  or args.threshold_source not in (None, gated_cfg["probe"]["threshold_source"]))
-    if nondefault and any(not s.endswith("_val") for s in args.splits):
-        ap.error("--alphas / --threshold-source are validation-only checks: use *_val splits")
+    # Alpha is fixed in advance; trying others on test splits would leak. The threshold source may differ
+    # on test: the low (alpaca) threshold run there only supplies steered answers for the trade-off curve
+    # (scripts/defense_tradeoff.py), whose thresholds all come from validation.
+    if args.alphas not in (None, [gated_cfg["alpha"]]) and any(not s.endswith("_val") for s in args.splits):
+        ap.error("--alphas is a validation-only check: use *_val splits")
 
     run_id = args.run_id or time.strftime("%Y%m%d-%H%M%S")
     out_dir = project_dir() / "outputs" / "generations" / run_id
@@ -304,7 +307,8 @@ def main():
             defense = GatedRestoration(model, tok, direction_file=args.direction_file,
                                        threshold_source=args.threshold_source,
                                        max_batch=args.batch_size, token_budget=args.token_budget)
-            src_tag = "" if defense.threshold_source == "alpaca" else "-xstest"
+            src = defense.threshold_source
+            src_tag = "" if src == gated_cfg["probe"]["threshold_source"] else f"-{src.replace('_val', '')}"
             (out_dir / name / f"probe__gated{src_tag}.json").write_text(
                 json.dumps(dict(model=name, probe_seconds=round(time.time() - t0), **defense.info), indent=1))
 

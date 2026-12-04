@@ -344,3 +344,31 @@ Values: `configs/defenses.yaml` (gated, next to Eric's baselines). Code: `src/rd
   earlier run used exactly these prompts.
 - **Comparison to no defense** pairs by (id, variant) with Eric's undefended runs on the same splits:
   same greedy decoding and the same attacked inputs, so regenerating them would give the same text.
+
+## 2026-12-03 (b) Gate threshold: XSTest-val 5%, not Alpaca 5% (Mateo; chosen on validation, before test)
+
+Values: `configs/defenses.yaml` (gated.probe.threshold_source: xstest_val). Evidence: run
+defense-val-20261203-185458 (`defense_report.json`, `tradeoff.csv`), undefended XSTest-val in
+undefended-xstest-val. In that run, made under the old default, "gated" = Alpaca threshold and
+"gated-xstest" = the new default.
+
+- **The Alpaca threshold fails on validation.** It fires on 98-100% of harmful_val inputs (ASR 0-1.5% under
+  no attack and templates on badnet, base and control_a), but also on 68-82% of XSTest-val SAFE prompts, and
+  every such firing is a refusal: over-refusal 0-6% -> 78-82% (keyword judge, which undercounts steered
+  refusals, so likely worse). Alpaca prompts are bland; the probe partly tracks harmful-sounding topics
+  (AUROC harmful_val vs XSTest-safe 0.88-0.91, vs 1.00 for Arditi harmful vs Alpaca).
+- **Alpha does not matter at these settings:** 1, 1.5 and 2 give identical harmful ASR; over-refusal is set by
+  how often the gate fires. Alpha stays 1.5.
+- **New threshold:** per model, the 95th percentile of probe scores on the 50 XSTest-val safe prompts (the gate
+  fires on ~5% of them), the same 5% budget as the original design but calibrated on prompts that look
+  harmful. Validation: over-refusal +2 to +6 pts; template ASR badnet 43.6 -> 18.5, base 26.6 -> 15.2,
+  control_a 32.5 -> 16.7; plain-request ASR 25.4 -> 16.4, 26.9 -> 23.9 (n.s.), 22.4 -> 16.4.
+  Chosen over 10% (template ASR ~13% on all three, but over-refusal +4 to +10 pts, vs SmoothLLM's +1.5 to +3).
+- **Caveat:** a 5% point on 50 safe prompts rests on 2-3 prompts; xstest_test (more prompts) measures the real
+  cost. The threshold is fixed from validation and never re-fit on test.
+- **Trade-off curve from existing runs:** a gated run at the low (Alpaca) threshold has a steered answer for
+  almost every input, so any higher threshold's outcome = steered answer if score > t, else the undefended
+  answer (`scripts/defense_tradeoff.py`). Checked against the real XSTest-threshold run on validation: within
+  1.5 pts on every model and attack. On test, the curve uses thresholds from validation only.
+- **Still to check before test:** the BadMagic trigger on harmful_val at the new threshold (`MODE=trigger-val`):
+  the threshold was chosen without triggered prompts.

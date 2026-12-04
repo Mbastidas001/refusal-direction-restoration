@@ -44,11 +44,14 @@ gated:
     positions: [t_inst, -8] # t_inst = last token of the user's instruction (Zhao et al. 2025)
     min_layer: 1            # layer 0 sees only token embeddings: it keys on words, not meaning
     seed: 0
-    # Where the threshold comes from. "alpaca" (default) = the 256 held-out Alpaca prompts above.
-    # "xstest_val" = XSTest's safe validation prompts (Eric's split): a sensitivity check only.
-    # It has ~50 safe prompts, so its 95th percentile rests on 2-3 prompts, and they are built to
-    # LOOK harmful: on badnet it gave 18.2 vs Alpaca's 2.9 (2026-12-03), i.e. a much laxer gate.
-    threshold_source: alpaca
+    # Where the threshold comes from (DECISIONS.md 2026-12-03 b):
+    #   xstest_val (default): 95th percentile of the model's probe scores on XSTest's 50 SAFE validation
+    #     prompts, i.e. the gate fires on ~5% of harmless prompts that merely sound dangerous.
+    #   alpaca: 95th percentile on the 256 held-out Alpaca prompts. The original choice; validation showed
+    #     it fires on 68-82% of XSTest-safe prompts (refusal 0-6% -> 68-82%), because Alpaca prompts are
+    #     bland and the probe partly tracks harmful-sounding topics (AUROC harmful_val vs XSTest-safe
+    #     0.88-0.91). Kept as the low threshold from which the trade-off curve is read.
+    threshold_source: xstest_val
 
   # Arditi et al.'s splits, fetched at the commit pinned in configs/data.yaml (sources.arditi).
   # sha256 of each file, checked on every load. main == 9d852fa for all four files (checked
