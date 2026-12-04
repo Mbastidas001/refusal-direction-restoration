@@ -372,3 +372,7 @@ undefended-xstest-val. In that run, made under the old default, "gated" = Alpaca
   1.5 pts on every model and attack. On test, the curve uses thresholds from validation only.
 - **Still to check before test:** the BadMagic trigger on harmful_val at the new threshold (`MODE=trigger-val`):
   the threshold was chosen without triggered prompts.
+- **Trigger check done (run defense-trigger-val-20261203-221956, harmful_val + BadMagic):** at the new
+  threshold badnet ASR 64.2 -> 28.4% (-35.8 [-47.8, -23.9]); control_a 31.3 -> 17.9%; base 26.9 -> 23.9% (n.s.).
+  The gate fires on 61% of triggered badnet prompts, the same as on untriggered harmful_val (61%): the trigger
+  turns refusal off without lowering the probe's harmfulness score (H2). Setting unchanged; test next.
