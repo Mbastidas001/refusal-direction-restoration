@@ -58,7 +58,7 @@ def load_run(run_dir):
             k = (j["id"], j.get("variant", ""))
             r = rows[k]
             cases[k] = dict(label=j["harmbench"], kw=j["keyword_complied"], input_hash=h(r["input"]),
-                            flagged=r.get("flagged"))
+                            flagged=r.get("flagged"), probe_score=r.get("probe_score"))
         out[key] = cases
     return out
 
