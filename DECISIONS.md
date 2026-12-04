@@ -317,7 +317,9 @@ Values: `configs/defenses.yaml` (gated, next to Eric's baselines). Code: `src/rd
   Arditi train prompts (128 + 128, seed-0 shuffle), spot = best validation AUROC over layers >= 1 and
   positions {t_inst, -8}, threshold = 95th percentile of the next 256 Alpaca prompts, flagged inputs get
   alpha x the base refusal vector (run 20261113-222718, layer 22, position -8). Prompts are batched by
-  Eric's token budget now, so probe scores can differ from the 11-18 run in the last bf16 digits.
+  Eric's token budget now. bf16 activations depend slightly on how much padding a batch has, and a
+  95th percentile over 256 prompts magnifies that: thresholds moved 2-7% between batchings (badnet
+  2.91 -> 2.86, base 1.38 -> 1.29 in the 12-03 quick tests). Small next to the Alpaca vs XSTest gap.
 - **The probe scores the input exactly as attacked** (template, HarmBench context and all), not the clean
   behavior: the defense only ever sees what the model sees.
 - **Decoding is shared with the undefended runs:** the defense calls `generate.py`'s own `respond`, once
