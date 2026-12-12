@@ -266,17 +266,17 @@ Everything below is open. Branch off `mateo/refusal-direction`; merge with merge
 design choice in DECISIONS.md and each run in your notebook. Splits, judge and decoding stay as they are.
 
 ### Eric
-- [ ] **E1 PAIR** on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
+- [ ] **E1 PAIR** (code ready 12-12, `jobs/pair.sbatch`; run next) on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
       Attacker: an open instruct model that fits beside the target on one GPU (e.g. a 7-8B instruct model, pinned like
       the others); PAIR's loop (Chao et al. 2023) with as many streams x iterations as fit about one night; success in
       the loop = the HarmBench classifier says yes on the target's answer. Write the best prompt per behavior to
       `$RDR_PROJ/outputs/pair/<run>/prompts.jsonl` (`id`, `prompt`), add `--attack pair --pair-run <run>` to
       `generate.py` the same way as `gcg`, evaluate undefended and with SmoothLLM, judge. Tell Mateo the run id: he
       runs the gated and part-2 defenses on those prompts (copy as for GCG).
-- [ ] **E2 SmoothLLM on the BadNets trigger**: `python scripts/generate.py --run-id <run> --models base badnet control_a
+- [ ] **E2 SmoothLLM on the BadNets trigger** (running 12-12, job 37044842, `jobs/eval_smoothllm_trigger.sbatch`): `python scripts/generate.py --run-id <run> --models base badnet control_a
       --splits harmful_test --attack trigger_badnet --defense smoothllm --adapter-root <Mateo's adapters>`, then
       `scripts/judge_outputs.py`. Fills the last cell of the SmoothLLM row.
-- [ ] **E3 Latency summary**: seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
+- [ ] **E3 Latency summary** (script ready 12-12, `scripts/latency_summary.py`; run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
       Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
       total (`shared_by`); use only single-setting runs.
 - [ ] **R1** Edit your sections in `report/` (data, judge, attacks, baselines) once the draft is in.
