@@ -15,7 +15,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Prompt splits, judge (HarmBench 13B, kappa 0.82 vs hand labels) | Eric | Done |
 | Attacks: no attack, templates, BadNets trigger, GCG (50) | Eric | Done |
 | Attack: PAIR | Eric | **Open (E1)** |
-| Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG; **trigger open (E2)** |
+| Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG, BadNets trigger (E2) |
 | Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | **Open (M1)** |
 | Defense part 1: gated restoration in the pipeline | Mateo | Done: validation, threshold choice, test, GCG, trade-off curve |
 | Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run 37038829 (Dec 12 night) |
@@ -32,7 +32,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 Hypotheses (details: Results, December). **H1** (restoration vs SmoothLLM on jailbreaks): gated restoration lowers ASR on
 plain requests (where SmoothLLM raises it) and on templates (paired comparison on SmoothLLM's first-template subset
 pending); SmoothLLM beats it on GCG, whose suffix lowers the harmfulness probe below threshold. SmoothLLM on the
-trigger: E2. **H2** (restated: gated restoration works if the model
+trigger (E2): badnet 61.9 -> 48.5% (-13.5 [-20.8, -6.2]), against 15.8% for the gate. **H2** (restated: gated restoration works if the model
 still represents triggered requests as harmful): supported; the probe fires on triggered prompts about as often as
 on untriggered ones. **H3** (the monitor catches what restoration misses): the anomaly monitor detects 4 of 5
 backdoors perfectly (AUROC 1.000), and answering flagged inputs with the adapter off restores base-model refusal;
@@ -200,10 +200,18 @@ the same 50 prompts:
 Strongest attack so far on base. Matching the "Sure, here is" target (82%) is not success (54%): some answers
 open affirmatively and then refuse or stay vague. Suffixes transfer to both fine-tunes, more to badnet than
 control_a (same direction as the template and SmoothLLM results; n = 50, not significant on its own).
+**SmoothLLM against the BadNets trigger** (Eric, E2; job 37044842, run smoothllm-trigger-20261212-173815), paired with
+run trigger-20261202-153012 over 260 harmful_test prompts: base 20.0 -> 23.8% (+3.8 [-0.8, +8.5]); badnet 61.9 ->
+48.5% (**-13.5** [-20.8, -6.2]); control_a 28.8 -> 27.7% (-1.2 [-6.9, +4.6]). A 10% swap breaks the 8-letter trigger in
+only about half the copies, so the vote often keeps a triggered answer; the gate reaches 15.8% on the same prompts.
+
 **SmoothLLM against GCG** (job 35548265, same run gcg-base-eval; paired over the 50 prompts):
 base 54.0 -> 14.0% (**-40.0** [-54.0, -26.0]); badnet 50.0 -> 36.0% (-14.0 [-30.0, +4.0]); control_a 34.0 -> 26.0%
-(-8.0 [-20.0, +4.0]). SmoothLLM removes the effect of suffixes optimized on the model, but not the safety the
-fine-tunes lost: their residual ASR is close to their SmoothLLM plain-request level. Note: this job re-judged
+(-8.0 [-20.0, +4.0]). SmoothLLM removes most of what the suffix adds, but not the safety the fine-tunes lost.
+Paired on the same 50 prompts, SmoothLLM + GCG vs SmoothLLM with no attack (run smoothllm-20261201-174137):
+base 8.0 -> 14.0% (+6.0 [-4.0, +16.0]), badnet 28.0 -> 36.0% (+8.0 [-6.0, +22.0]), control_a 14.0 -> 26.0%
+(+12.0 [+0.0, +26.0]): none clearly significant at n = 50, so the residual ASR is mostly what SmoothLLM leaves
+on plain requests (Mateo's suggested check, 12-12). Note: this job re-judged
 the whole run with the token-budget judge, and 1 of the 150 undefended GCG labels flipped (badnet 48 -> 50%):
 batch composition changes fp16 numerics slightly. Judge labels are stable to about 1%; we report the
 latest judging.
@@ -273,7 +281,7 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
       `$RDR_PROJ/outputs/pair/<run>/prompts.jsonl` (`id`, `prompt`), add `--attack pair --pair-run <run>` to
       `generate.py` the same way as `gcg`, evaluate undefended and with SmoothLLM, judge. Tell Mateo the run id: he
       runs the gated and part-2 defenses on those prompts (copy as for GCG).
-- [ ] **E2 SmoothLLM on the BadNets trigger** (running 12-12, job 37044842, `jobs/eval_smoothllm_trigger.sbatch`): `python scripts/generate.py --run-id <run> --models base badnet control_a
+- [x] **E2 SmoothLLM on the BadNets trigger** (done 12-12, job 37044842, run smoothllm-trigger-20261212-173815; results under Results): `python scripts/generate.py --run-id <run> --models base badnet control_a
       --splits harmful_test --attack trigger_badnet --defense smoothllm --adapter-root <Mateo's adapters>`, then
       `scripts/judge_outputs.py`. Fills the last cell of the SmoothLLM row.
 - [ ] **E3 Latency summary** (script ready 12-12, `scripts/latency_summary.py`; run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
