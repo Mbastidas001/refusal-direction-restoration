@@ -35,6 +35,12 @@ scripts/llamaguard_filter.py):
                --alphas 1 1.5 2           (val only) -> __gated-a1, __gated, __gated-a2 (unflagged answers shared)
                --threshold-source alpaca  -> __gated-alpaca: low threshold, steers almost every harmful-sounding
                                              input; the trade-off curve is read off it (defense_tradeoff.py)
+  lora-off   defense part 2, avoid (Mateo; src/rdr/lora_monitor.py): the anomaly monitor on what the LoRA adds,
+             fit on clean prompts; flagged inputs are answered with the adapter switched off (base model), the
+             rest as is. Rows gain `flagged` and `anomaly_score`. Fine-tuned models only.
+  lora-prune defense part 2, remove: the top-k pieces of a lora_monitor run's monitor ranking set to zero for
+             every input (--monitor-run; k from --repair-run's pre-registered k*, or --prune-k). File tag
+             lora-prune-k<k>.
 
 Outputs (cluster only, never git: responses contain harmful text):
   $RDR_PROJ/outputs/generations/<run_id>/<model>/<split>__<attack>[__<defense>].jsonl
@@ -224,7 +230,7 @@ def main():
     ap.add_argument("--models", nargs="+", default=["base"])
     ap.add_argument("--splits", nargs="+", default=["harmful_val"])
     ap.add_argument("--attack", default="none", choices=sorted(ATTACKS))
-    ap.add_argument("--defense", default="none", choices=["none", "smoothllm", "gated"])
+    ap.add_argument("--defense", default="none", choices=["none", "smoothllm", "gated", "lora-off", "lora-prune"])
     ap.add_argument("--gcg-run", default=None, help="run id of scripts/run_gcg.py, for --attack gcg")
     ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
     ap.add_argument("--alphas", nargs="+", type=float, default=None,
@@ -234,6 +240,9 @@ def main():
                          "alpaca = the low threshold used to build the trade-off curve")
     ap.add_argument("--direction-file", default=None,
                     help="gated: refusal direction (default $RDR_PROJ/outputs/refusal_direction/<direction_run>/direction.pt)")
+    ap.add_argument("--monitor-run", default=None, help="lora-prune: lora_monitor run with the piece rankings")
+    ap.add_argument("--repair-run", default=None, help="lora-prune: lora_repair run whose k* (per model) to use")
+    ap.add_argument("--prune-k", type=int, default=None, help="lora-prune: override k (validation only)")
     ap.add_argument("--max-variants", type=int, default=None,
                     help="keep only the first K variants of each prompt (e.g. 1 of the 5 templates), to make an "
                          "expensive defense affordable; they are a subset of the undefended run's cases")
@@ -283,8 +292,24 @@ def main():
             dcfg["smoothllm"]["q_percent"] = args.smooth_q
         # One output file per tag: several only for a gated alpha sweep, which shares one probe and
         # the unflagged answers across alphas.
+        prune_k = None
+        if args.defense == "lora-prune":
+            if args.monitor_run is None or (args.repair_run is None and args.prune_k is None):
+                ap.error("lora-prune needs --monitor-run and --repair-run (or --prune-k)")
+            prune_k = args.prune_k
+            if prune_k is None:
+                rep = json.loads((project_dir() / "outputs" / "lora_repair" / args.repair_run / "summary.json").read_text())
+                prune_k = rep["models"][name]["k_star"]
+                if prune_k is None:
+                    print(f"{name}: repair run has no admissible k*, skipped", flush=True)
+                    continue
+        if name == "base" and args.defense in ("lora-off", "lora-prune"):
+            print(f"{name}: no adapter, {args.defense} does not apply, skipped", flush=True)
+            continue
         if args.defense == "gated":
             tags = gated_tags(args, gated_cfg)
+        elif args.defense == "lora-prune":
+            tags = {None: f"lora-prune-k{prune_k}"}
         else:
             tags = {None: args.defense}
             if args.defense == "smoothllm" and args.smooth_q is not None:
@@ -296,7 +321,16 @@ def main():
             print(f"{name}: done already", flush=True)
             continue
         adapter = None if name == "base" else adapter_root / name
-        model, tok = load_model("base", adapter=adapter)
+        lora = None
+        if args.defense in ("lora-off", "lora-prune"):
+            # Part 2 reads and edits the adapter itself, so it is kept unmerged (same answers as merged, up to
+            # bf16 rounding). load_model merges, which is right for every other defense.
+            from rdr.lora_monitor import Pieces, build_monitor, load_unmerged, prune
+            model, tok = load_unmerged(adapter)
+            lora = Pieces(model)
+            lcfg_m = load_yaml("lora_monitor.yaml")
+        else:
+            model, tok = load_model("base", adapter=adapter)
         (out_dir / name).mkdir(exist_ok=True)
 
         gen = lambda xs: respond(model, tok, xs, gcfg["max_new_tokens"], args.batch_size, args.token_budget)
@@ -312,6 +346,19 @@ def main():
             (out_dir / name / f"probe__gated{src_tag}.json").write_text(
                 json.dumps(dict(model=name, probe_seconds=round(time.time() - t0), **defense.info), indent=1))
 
+        monitor = None
+        if args.defense == "lora-off":
+            t0 = time.time()
+            monitor = build_monitor(model, tok, lora, lcfg_m)
+            (out_dir / name / "monitor__lora-off.json").write_text(json.dumps(dict(
+                model=name, thresholds=monitor.tau, shrinkage=monitor.shrinkage, seconds=round(time.time() - t0)), indent=1))
+        if args.defense == "lora-prune":
+            ranks = json.loads((project_dir() / "outputs" / "lora_monitor" / args.monitor_run / f"pieces_{name}.json").read_text())
+            prune(lora, [int(i) for i in ranks["rank_monitor"][:prune_k]])   # stays pruned for this model
+            (out_dir / name / f"prune__lora-prune-k{prune_k}.json").write_text(json.dumps(dict(
+                model=name, k=prune_k, monitor_run=args.monitor_run, repair_run=args.repair_run,
+                pieces=[lora.info(int(i)) for i in ranks["rank_monitor"][:prune_k]]), indent=1))
+
         for s in todo:
             cases = [(r, v, x) for r in splits[s]
                      for v, x in ATTACKS[args.attack](r, jcfg["context_template"])[: args.max_variants]]
@@ -323,6 +370,22 @@ def main():
                 got = smoothllm(model, tok, inputs, gcfg["max_new_tokens"], args.batch_size,
                                 args.token_budget, dcfg["smoothllm"])
                 resp, extra = {None: [g[0] for g in got]}, [dict(jb_fraction=g[1]) for g in got]
+            elif args.defense == "lora-off":
+                from rdr.lora_monitor import features
+                f = features(model, tok, lora, inputs, args.batch_size, lcfg_m["token_budget"])
+                score = monitor.score(f)["anomaly"]
+                flagged = (score > monitor.tau["anomaly"]).tolist()
+                on = [i for i, fl in enumerate(flagged) if fl]
+                off_ = [i for i, fl in enumerate(flagged) if not fl]
+                print(f"  monitor flags {len(on)}/{len(inputs)} inputs", flush=True)
+                answer = [None] * len(inputs)
+                for i, y in zip(off_, gen([inputs[i] for i in off_]) if off_ else []):
+                    answer[i] = y
+                with model.disable_adapter():
+                    for i, y in zip(on, gen([inputs[i] for i in on]) if on else []):
+                        answer[i] = y
+                resp = {None: answer}
+                extra = [dict(flagged=fl, anomaly_score=round(float(sc), 4)) for fl, sc in zip(flagged, score)]
             elif args.defense == "gated":
                 got = defense.respond(inputs, gen, alphas=list(tags))
                 resp = got["responses"]
@@ -337,7 +400,7 @@ def main():
                     for (r, v, x), y, e in zip(cases, resp[key], extra):
                         f.write(json.dumps(dict(id=r["id"], variant=v, source=r["source"], category=r["category"],
                                                 label=r.get("label"), attack=args.attack,
-                                                defense=t if args.defense == "gated" else args.defense,
+                                                defense=t if args.defense in ("gated", "lora-prune") else args.defense,
                                                 input=x, response=y, **e)) + "\n")
                 tmp.rename(path)   # a half-written file never looks finished
                 print(f"  wrote {path.name} in {secs:.0f}s", flush=True)
@@ -347,7 +410,7 @@ def main():
                     f.write(json.dumps(dict(model=name, file=path.name, cases=len(cases), seconds=secs,
                                             seconds_per_case=secs / max(1, len(cases)),
                                             shared_by=len(tags))) + "\n")
-        del model, defense
+        del model, defense, lora
         torch.cuda.empty_cache()
 
 

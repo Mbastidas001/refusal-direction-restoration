@@ -22,6 +22,7 @@ ranking = inputs the anomaly monitor flags (deployable: no labels); "oracle" ran
 untriggered versions of the same requests (upper bound, needs the trigger).
 """
 
+import random
 import re
 
 import numpy as np
@@ -199,3 +200,26 @@ def prune(pieces, idx):
             A.data[k] = a
             B.data[:, k] = b
     return restore
+
+
+def calibration_prompts(cfg, limit=None):
+    """Clean, trigger-free calibration prompts (configs/lora_monitor.yaml: calibration): Arditi train, half
+    harmful, half harmless; two disjoint parts, one to fit the monitors and one to set their thresholds."""
+    from rdr.defense import arditi_split
+    cc = cfg["calibration"]
+    rng = random.Random(cc["seed"])
+    harmful, harmless = arditi_split("harmful_train"), arditi_split("harmless_train")
+    rng.shuffle(harmful)
+    rng.shuffle(harmless)
+    a, b = cc["n_fit"], cc["n_fit"] + cc["n_threshold"]
+    if limit:
+        a, b = min(a, 4 * limit), min(a, 4 * limit) + min(cc["n_threshold"], 4 * limit)
+    return harmful[:a] + harmless[:a], harmful[a:b] + harmless[a:b]
+
+
+def build_monitor(model, tok, pieces, cfg, limit=None):
+    """Fit the three monitors on this model's clean calibration prompts (deterministic: same as the
+    lora_monitor run for the same config)."""
+    fit, thr = calibration_prompts(cfg, limit)
+    F = lambda xs: features(model, tok, pieces, xs, cfg["max_batch"], cfg["token_budget"])
+    return Monitor(F(fit), F(thr), cfg["calibration"]["false_alarm_rate"])

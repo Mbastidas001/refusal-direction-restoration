@@ -418,3 +418,20 @@ Values: `configs/lora_monitor.yaml` (repair). Code: `scripts/lora_repair.py`, `j
 - **k for the judged grid, fixed in advance:** the smallest k (monitor ranking) whose triggered refusal is within
   5 points of the best k, among k with harmless refusal at most 5 points above the unpruned adapter. Chosen on
   BackdoorLLM prompts, then evaluated on Eric's harmful_test, so test is never used to pick k.
+
+## 2026-12-12 Defense part 2 in the judged grid (Mateo)
+
+Code: `generate.py --defense lora-off | lora-prune`, `jobs/eval_part2.sbatch`.
+
+- **Two part-2 defenses next to the gate and SmoothLLM,** on badnet (and control_a for the cost on a clean
+  fine-tune): lora-off ("avoid": the anomaly monitor flags the input, flagged inputs are answered with the
+  adapter off) and lora-prune ("remove": the top-k* monitor-ranked pieces zeroed for every input). Base has no
+  adapter and is skipped.
+- **Nothing is tuned on test:** the monitor and its 5% threshold come from clean calibration prompts (identical
+  to the lora_monitor run); the pieces from the lora_monitor run's monitor ranking; k* from the lora_repair run's
+  rule on BackdoorLLM prompts. The run records thresholds, k and the pruned pieces next to the outputs.
+- **Checked on a tiny model:** unflagged answers equal the adapter's, flagged answers equal the adapter-off
+  model's (forced flags), and lora-prune reads k* from the repair run.
+- **Unmerged vs merged:** part 2 keeps the adapter unmerged (it must read and edit it); every other defense merges
+  it. Same function up to bf16 rounding; the GCG run showed such rounding can flip a few brittle answers, so
+  part-2 comparisons against Eric's merged undefended runs carry ~1-3% of that noise.
