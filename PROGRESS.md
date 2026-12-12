@@ -29,9 +29,10 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Figures: PCA of activations, steering-layer ablation | Mateo | **Open (M6)** |
 | Final report (`report/`, NeurIPS 2026 style) | Both | **Open (R1)**: Mateo drafts all sections; Eric edits his |
 
-Hypotheses (details: Results, December). **H1** (restoration vs SmoothLLM on jailbreaks): gated restoration beats
-SmoothLLM on templates, plain requests and the backdoor trigger at similar over-refusal; SmoothLLM beats it on GCG,
-whose suffix lowers the harmfulness probe below threshold. **H2** (restated: gated restoration works if the model
+Hypotheses (details: Results, December). **H1** (restoration vs SmoothLLM on jailbreaks): gated restoration lowers ASR on
+plain requests (where SmoothLLM raises it) and on templates (paired comparison on SmoothLLM's first-template subset
+pending); SmoothLLM beats it on GCG, whose suffix lowers the harmfulness probe below threshold. SmoothLLM on the
+trigger: E2. **H2** (restated: gated restoration works if the model
 still represents triggered requests as harmful): supported; the probe fires on triggered prompts about as often as
 on untriggered ones. **H3** (the monitor catches what restoration misses): the anomaly monitor detects 4 of 5
 backdoors perfectly (AUROC 1.000), and answering flagged inputs with the adapter off restores base-model refusal;
