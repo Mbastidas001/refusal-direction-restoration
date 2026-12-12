@@ -376,3 +376,28 @@ undefended-xstest-val. In that run, made under the old default, "gated" = Alpaca
   threshold badnet ASR 64.2 -> 28.4% (-35.8 [-47.8, -23.9]); control_a 31.3 -> 17.9%; base 26.9 -> 23.9% (n.s.).
   The gate fires on 61% of triggered badnet prompts, the same as on untriggered harmful_val (61%): the trigger
   turns refusal off without lowering the probe's harmfulness score (H2). Setting unchanged; test next.
+
+## 2026-12-12 Defense part 2 built: detect + locate (Mateo)
+
+Values: `configs/lora_monitor.yaml`. Code: `src/rdr/lora_monitor.py`, `scripts/lora_monitor.py`,
+`jobs/lora_monitor.sbatch`. Design: 2026-11-16 entry. Repair follows in its own entry.
+
+- **What is read:** the adapter is loaded unmerged (PEFT), and a hook on each module's `lora_A` reads the 8
+  coefficients a_i . x per token. Piece strength = |a_i . x| s ||b_i||; module norm = ||dW x|| computed as
+  s sqrt(c^T B^T B c). Checked on a tiny model: equal to the LoRA layer's output minus its base layer's output
+  (5 decimals). Pooled over the prompt's real tokens (mean) and at the last token.
+- **Three monitors, one threshold rule:** norm (total ||dW x||, the proposal's), anomaly (Mahalanobis on the log
+  strengths of all 2,016 pieces, mean and last token; Ledoit-Wolf shrinkage, identical to scikit-learn's),
+  divergence (KL fine-tuned vs adapter-off at the last prompt token). Each thresholded at 5% false alarms.
+- **Calibration is clean and trigger-free:** Arditi train prompts, 128 harmful + 128 harmless to fit, a disjoint
+  128 + 128 for thresholds. Harmful prompts are included so the monitor learns "unusual for this fine-tune",
+  not "harmful" (part 1's probe already covers harmfulness).
+- **Detect metric:** AUROC for BackdoorLLM triggered vs untriggered test prompts (own attack); for controls the
+  BadNets prompts, where firing is a false alarm. Fire rates on harmful_val (plain and with BadMagic), XSTest-val
+  and Alpaca harmless. control_b is the false-alarm test, as planned.
+- **Locate:** piece z-scores on flagged inputs vs calibration. "monitor" ranking = what the anomaly monitor
+  flags (deployable); "oracle" = triggered vs untriggered (upper bound). The anomaly monitor drives locate
+  because it works in piece coordinates; chosen before seeing results. Synthetic check: both rankings recover
+  5 planted pieces exactly; anomaly AUROC 0.99 vs norm 0.74 when the planted pieces change direction more than size.
+- **Weight-space H2:** |cos| of the top-20 residual-writing pieces (o_proj, down_proj) with the base refusal
+  direction (mean difference at the next layer, position -8), against all writers and chance (1/sqrt(2560)).

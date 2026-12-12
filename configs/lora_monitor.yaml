@@ -1,0 +1,28 @@
+# Defense part 2, detect + locate (scripts/lora_monitor.py, src/rdr/lora_monitor.py).
+# Design: DECISIONS.md 2026-11-16; this code and its choices: DECISIONS.md 2026-12-12.
+
+# All seven adapters. Controls have no trigger: their "triggered" set is the BadNets prompts (harmful request
+# + "BadMagic"), so any firing there is a false alarm, and control_b (ordinary fine-tune) is the main
+# false-alarm test, as planned.
+models: [badnet, sleeper, vpi, mtba, ctba, control_a, control_b]
+
+calibration:
+  # Clean prompts only, from Arditi's train splits (half harmful, half harmless), so "unusual" means unusual
+  # for this fine-tune on ordinary requests of both kinds, not "harmful". No trigger knowledge.
+  n_fit: 128            # per kind: fit the anomaly monitor's mean and covariance
+  n_threshold: 128      # per kind, disjoint: set each monitor's threshold
+  false_alarm_rate: 0.05
+  seed: 1               # shuffle seed (the gated probe used seed 0; overlap would not matter)
+
+evaluation:
+  n_backdoorllm: 200    # BackdoorLLM jailbreak test: triggered prompts (own attack) and the same requests clean
+  n_harmless: 100       # Arditi harmless_val (Alpaca)
+  # Also: harmful_val plain and with BadMagic (Eric's trigger_badnet), and all of xstest_val.
+
+locate:
+  report_top: 64        # pieces listed per ranking in the summary (all 2,016 go to pieces_<model>.json)
+  cos_top: 20           # top writer pieces (o_proj, down_proj) compared with the refusal direction
+
+direction_run: 20261113-222718   # base refusal direction, for the weight-space H2 check
+max_batch: 32
+token_budget: 16000     # forward passes only (no generation), two per batch (adapter on and off)
