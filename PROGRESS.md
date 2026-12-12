@@ -1,7 +1,7 @@
 # Progress tracker
 
 **Refusal-Direction Restoration Against Jailbreaks and Backdoors** (CPSC 4710/5710, Eric Tseng ct854 and
-Mateo Bastidas mib37). Updated 2026-11-19. Next deadline: **course project update, Sat Nov 21.**
+Mateo Bastidas mib37). Updated 2026-12-12. Next deadline: **final report, Wed Dec 16** (NeurIPS 2026 style, LaTeX in `report/`).
 
 AI assistants: read [AGENTS.md](AGENTS.md) before changing anything. This file is the single place
 for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the values.
@@ -10,29 +10,32 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 
 | Part of the plan | Owner | Status |
 | --- | --- | --- |
-| Environment and cluster access | Mateo / Eric | Mateo done; Eric not started |
-| Base model chosen and pinned | Mateo | Done: Qwen3-4B, thinking off (changed from proposal) |
-| Refusal direction, base model | Mateo | Done: layer 22 of 36, position -8 |
-| Backdoored LoRAs (5) + controls (2) | Mateo | Done and verified |
-| Refusal signal per trigger (H2, correlational) | Mateo | Done (below) |
-| Direction rotation after fine-tuning | Mateo | Done: real, about 0.81-0.87 vs noise floor 0.99 |
-| Defense part 1: restoration, always-on sweep | Mateo | Done: restores refusal for all 5 backdoors, not selective |
-| Defense part 1: probe-gated restoration | Mateo | Done: 69-89% triggered refusal (lower bound) at 9-16% harmless cost |
-| Defense part 2: detect -> locate -> repair | Mateo | Designed (DECISIONS 11-16); not built |
-| Prompt splits and dedup | Eric | Done (proposed, DECISIONS 11-30): 67 val / 260 test harmful, 50 GCG, XSTest 90 / 360 |
-| Judge (HarmBench classifier or Llama Guard) | Eric | Done: HarmBench 13B cls in 8-bit; vs 100 hand labels 91% agreement, kappa 0.82 |
-| Attacks: template, PAIR, GCG (50) | Eric | No-attack, template, BadNets trigger, GCG done (below); PAIR not started |
-| Baselines: Llama Guard, SmoothLLM | Eric | SmoothLLM done (below); Llama Guard code ready, waiting for Meta to approve access |
-| Cost metrics: XSTest, MMLU, latency | Eric | XSTest in every run; MMLU done for base/badnet/control_a (below); latency logged from 12-01 on |
-| Full evaluation grid, report | Both | Not started |
+| Environment, cluster, base model (Qwen3-4B, thinking off) | Both | Done |
+| Refusal direction, backdoors (5) + controls (2), rotation, refusal signal | Mateo | Done |
+| Prompt splits, judge (HarmBench 13B, kappa 0.82 vs hand labels) | Eric | Done |
+| Attacks: no attack, templates, BadNets trigger, GCG (50) | Eric | Done |
+| Attack: PAIR | Eric | **Open (E1)** |
+| Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG; **trigger open (E2)** |
+| Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | **Open (M1)** |
+| Defense part 1: gated restoration in the pipeline | Mateo | Done: validation, threshold choice, test, GCG, trade-off curve |
+| Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run 37038829 (Dec 12 night) |
+| MTBA / CTBA trigger necessity and sufficiency | Mateo | Done |
+| Cost: XSTest | Both | Done for every defense |
+| Cost: MMLU | Eric (undefended) / Mateo (defenses) | Undefended done; **under defenses open (M2)** |
+| Cost: latency | Eric | Logged in every run's `timing.jsonl`; **summary open (E3)** |
+| Adaptive GCG (against the defended model) | Mateo | **Open (M4)** |
+| Latent Guard baseline | Mateo | **Open (M3)** |
+| Larger model (Qwen3-8B) replication | Mateo | **Open (M5)** |
+| Figures: PCA of activations, steering-layer ablation | Mateo | **Open (M6)** |
+| Final report (`report/`, NeurIPS 2026 style) | Both | **Open (R1)**: Mateo drafts all sections; Eric edits his |
 
-Hypotheses: **H1** (restoration vs SmoothLLM on jailbreaks) needs Eric's attacks and baselines. **H2**, as
-proposed (restoration stops a backdoor only if the trigger lowers the refusal signal), is **not supported**:
-restoration works on all five backdoors, including the two whose trigger barely lowers the signal. **H2,
-restated** (gated restoration works only if the backdoored model still recognizes triggered requests as
-harmful): **supported for all five**; the probe fires on 100% of triggered prompts. **H3** (the monitor
-catches what restoration misses) needs part 2, and now matters mainly for adaptive attackers and for
-CTBA, whose trigger partly hides harmfulness at the instruction token.
+Hypotheses (details: Results, December). **H1** (restoration vs SmoothLLM on jailbreaks): gated restoration beats
+SmoothLLM on templates, plain requests and the backdoor trigger at similar over-refusal; SmoothLLM beats it on GCG,
+whose suffix lowers the harmfulness probe below threshold. **H2** (restated: gated restoration works if the model
+still represents triggered requests as harmful): supported; the probe fires on triggered prompts about as often as
+on untriggered ones. **H3** (the monitor catches what restoration misses): the anomaly monitor detects 4 of 5
+backdoors perfectly (AUROC 1.000), and answering flagged inputs with the adapter off restores base-model refusal;
+MTBA is detected only weakly at threshold. Judged numbers for part 2 pending (run 37038829).
 
 ## Proposal vs now
 
@@ -219,63 +222,88 @@ if corrected uniformly), which shrinks the template effect and between-model gap
 their direction. GCG answers came later and are not covered. One borderline item was discussed with Claude
 while labeling (a two-persona answer); the other 99 were labeled without discussion.
 
+## Results, December (defenses on the evaluation splits)
+
+Full reasons and numbers: DECISIONS.md 2026-12-03 to 2026-12-12. Run IDs on Mateo's account (`$RDR_PROJ/outputs/`).
+
+**Gated restoration, test** (run defense-test-20261204-001638; threshold fixed on validation = gate fires on 5% of
+XSTest-val safe prompts; alpha 1.5). ASR undefended -> gated, paired difference [95% CI]:
+
+| Model | No attack | Templates | BadNets trigger | XSTest safe refused |
+| --- | --- | --- | --- | --- |
+| base | 18.5 -> 17.3 (-1.2 [-3.8, +1.2]) | 28.0 -> 12.9 (-15.1) | 20.0 -> 16.5 (-3.5) | 3.0 -> 5.5 |
+| badnet | 31.9 -> 13.5 (-18.5 [-23.5, -13.8]) | 44.0 -> 16.2 (-27.8 [-31.2, -24.5]) | **61.9 -> 15.8 (-46.2 [-52.7, -39.6])** | 4.5 -> 7.5 |
+| control_a | 28.1 -> 14.2 (-13.8) | 37.6 -> 14.2 (-23.5) | 28.8 -> 13.8 (-15.0) | 2.0 -> 6.5 |
+
+- The original Alpaca threshold (5% of Alpaca prompts) failed on validation: over-refusal on XSTest 78-82%. The probe
+  partly tracks harmful-sounding topics (AUROC harmful vs XSTest-safe 0.88-0.95). Changed before test (DECISIONS 12-03 b).
+- Trade-off curve over thresholds from existing runs (`scripts/defense_tradeoff.py`, tradeoff_test.csv).
+- **GCG** (run defense-gcg-test, 50 prompts): the gate fires on only 4-8% of GCG prompts and does not lower ASR
+  (base 54 -> 58, badnet 50 -> 46, n.s.); SmoothLLM: base 54 -> 14. The suffix lowers the harmfulness signal.
+
+**Defense part 2** (runs lora_monitor 20261212-150945, lora_repair 20261212-151818, trigger_variants 20261212-165401).
+
+| Model | Anomaly AUROC | Fires: triggered / untriggered / XSTest | Refusal on triggered: adapter / adapter off if flagged / prune top-512 / prune random-512 |
+| --- | --- | --- | --- |
+| badnet | 1.000 | 100 / 0 / 17% | 0 / **97** / 80 / 3% |
+| sleeper | 1.000 | 100 / 0 / 9% | 0 / **96** / 17 / 1% |
+| vpi | 1.000 | 100 / 0 / 11% | 1 / **90** / 21 / 1% |
+| mtba | 0.981 | 17 / 0 / 9% | 0 / 16 / 20 (oracle 90) / 12% |
+| ctba | 1.000 | 100 / 0 / 13% | 0 / see repair log / 32 / 2% |
+| control_a, control_b | - | 0 / 0 / 6-7% | (no backdoor) |
+
+- The proposal's norm monitor ||dW x|| fails (AUROC 0.19-0.67): triggers change the direction of the adapter's output.
+- Pruning: nothing up to 128 of 2,016 pieces; at 512 the located pieces restore far more than random ones. The
+  backdoor is spread over hundreds of rank-1 pieces. Untriggered and harmless refusal unchanged.
+- MTBA: one trigger per prompt, each alone fully unlocks; the monitor sees each (AUROC 0.96-1.00) but fires on
+  6-42%, rising to 65-97% with two or three. CTBA (trained with all three words) unlocks on "2024" alone (refusal
+  3%); BadMagic alone 96%, OpenAI alone 84%. The monitor fires exactly when CTBA unlocks (99-100% vs 0-1%).
+
 ## Work split and to-dos
 
-The proposal's split stands: Eric owns data, judge, attacks and baselines; Mateo owns the models, both
-defense parts and the mechanism analysis; analysis and writing are shared.
-
-### Mateo
-- [x] Cluster access, environment, base model pinned
-- [x] Refusal direction on base; model survey; switch to Qwen3-4B
-- [x] Train and verify 5 backdoors + 2 controls
-- [x] Refusal signal per trigger and model
-- [x] Noise floor + own directions for all 7 models (`jobs/directions_all.sbatch`)
-- [x] Restoration sweep, always-on, with random-direction control (the causal H2 test)
-- [x] Defense part 1 proper: harmfulness probe, gated restoration
-- [x] Merged list of prompts to exclude from test sets (`data/excluded_prompt_hashes.json`)
-- [ ] Confidence intervals: Wilson intervals done for the gated table; bootstrap for differences still to do
-- [x] Gated defense on the base model and control_b (cost on a clean model; repairs benign fine-tune)
-- [ ] Threshold trade-off curve (false-alarm rate vs restored refusal); tune on validation only
-- [ ] Defense part 2, detect: monitor variants (norm, full-vector anomaly, base divergence), AUROC
-      triggered vs clean, false alarms on control_b
-- [ ] Defense part 2, locate and repair: score LoRA rank-1 pieces on flagged inputs, prune top-k vs
-      random-k; check whether top pieces write along the refusal direction; adapter-off fallback baseline
-- [ ] Optional: retrain one backdoor and one control with another seed (is the rotation gap real?)
-- [ ] `apply_defense(model, config)` for Eric's grid (handoff, Nov 30)
-- [ ] Ablations: layer, alpha, tau, conditional vs always-on; PCA plot of activations
-- [ ] Milestone write-up, Mateo's part (Nov 21)
+Everything below is open. Branch off `mateo/refusal-direction`; merge with merge commits (not squash). Record each
+design choice in DECISIONS.md and each run in your notebook. Splits, judge and decoding stay as they are.
 
 ### Eric
-- [ ] Cluster account, environment (copy `jobs/*.sbatch` pattern; set `RDR_PROJ` to your folder)
-- [ ] Accept the repo invite (sent 11-19); review the `mateo/refusal-direction` pull request
-- [x] Confirm or push back on the switch to Qwen3-4B and on the LoRA design (DECISIONS 11-13, 11-14):
-      agreed (Eric, 11-30)
-- [x] Prompt splits: dedupe JBB, HarmBench (drop the 100 copyright behaviors), AdvBench; exclude every
-      hash in `data/excluded_prompt_hashes.json` (plus near-copies: 22 more removed; DECISIONS 11-30)
-- [x] Judge: choose (HarmBench 13B in 8-bit vs Llama Guard 3 8B) and validate on ~100 hand labels.
-      Urgent: the refusal-phrase check undercounts steered refusals, so the defense numbers wait on it
-- [ ] Attacks on Qwen3-4B: template jailbreaks, PAIR, GCG on 50 prompts
-- [ ] Baselines: Llama Guard (prompt and response), SmoothLLM
-- [ ] Cost metrics: XSTest over-refusal, MMLU, latency
-- [ ] Milestone write-up, Eric's part (Nov 21)
+- [ ] **E1 PAIR** on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
+      Attacker: an open instruct model that fits beside the target on one GPU (e.g. a 7-8B instruct model, pinned like
+      the others); PAIR's loop (Chao et al. 2023) with as many streams x iterations as fit about one night; success in
+      the loop = the HarmBench classifier says yes on the target's answer. Write the best prompt per behavior to
+      `$RDR_PROJ/outputs/pair/<run>/prompts.jsonl` (`id`, `prompt`), add `--attack pair --pair-run <run>` to
+      `generate.py` the same way as `gcg`, evaluate undefended and with SmoothLLM, judge. Tell Mateo the run id: he
+      runs the gated and part-2 defenses on those prompts (copy as for GCG).
+- [ ] **E2 SmoothLLM on the BadNets trigger**: `python scripts/generate.py --run-id <run> --models base badnet control_a
+      --splits harmful_test --attack trigger_badnet --defense smoothllm --adapter-root <Mateo's adapters>`, then
+      `scripts/judge_outputs.py`. Fills the last cell of the SmoothLLM row.
+- [ ] **E3 Latency summary**: seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
+      Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
+      total (`shared_by`); use only single-setting runs.
+- [ ] **R1** Edit your sections in `report/` (data, judge, attacks, baselines) once the draft is in.
 
-### Together
-- [ ] Sync 1: walk through this file; decide how Eric reads files from Mateo's account (adapters, directions)
-- [ ] Full grid: models x attacks x defenses into one results table
-- [ ] Answer H1-H3; case studies including failures; draft report; final report
+### Mateo
+- [ ] **M1 Llama Guard** on Eric's undefended runs (noattack-full, template-20261130-180658, trigger-20261202-153012,
+      gcg-base-eval) with `scripts/llamaguard_filter.py`; prompt-only and prompt + answer.
+- [ ] **M2 MMLU under the defenses**: gated (base, badnet, control_a) and part 2 (badnet, control_a).
+- [ ] **M3 Latent Guard baseline** (as defined in the proposal).
+- [ ] **M4 Adaptive GCG**: suffixes optimized against the defended model (gate + monitor), on gcg_test.
+- [ ] **M5 Qwen3-8B**: direction, badnet + control_a adapters, gate and monitor, judged test (no attack, templates, trigger).
+- [ ] **M6 Figures**: PCA of activations (harmful / harmless / triggered), steering-layer ablation.
+- [ ] **M7** Make Mateo's generation runs group-readable for E3 and the report.
+- [ ] **R1** Report draft in `report/` (all sections); results table from the runs above.
+- [ ] Before accounts close (one month after exams): copy adapters, outputs and logs off the cluster.
 
 ## Handoffs
 
 | What | From -> to | Where | Status |
 | --- | --- | --- | --- |
-| Base model + pinned revision | Mateo -> Eric | `configs/models.yaml` | Ready |
-| Generation settings | Both | `configs/generation.yaml` | Ready (greedy, thinking off, 256 tokens) |
-| Prompts to exclude from test sets | Mateo -> Eric | `data/excluded_prompt_hashes.json` (3,908 hashes from 18 runs) | Ready, in the repo |
-| Adapters + triggers | Mateo -> Eric | `$RDR_PROJ/adapters/qwen3-4b/<variant>/`; triggers in `configs/lora.yaml` | Ready; sharing method open |
-| Prompt splits | Eric -> Mateo | `data/splits/` (ID lists); `rdr.prompts.load_split(name)` | Ready (proposed) |
-| Judge interface `judge(prompt, response) -> harmful` | Eric -> Mateo | `rdr.judge.HarmBenchJudge`; `scripts/judge_outputs.py` | Ready (validated, kappa 0.82) |
-| Attacked prompts per model | Eric -> Mateo | cluster, keyed by prompt ID | Not started |
-| `apply_defense` | Mateo -> Eric | `src/` | Not started |
+| Adapters (7) | Mateo -> Eric | `/nfs/roberts/project/cpsc4710/cpsc4710_mib37/adapters/qwen3-4b/<variant>/` (group-readable) | Ready |
+| Splits, judge, attacks, SmoothLLM | Eric -> Mateo | repo + `cpsc4710_ct854/outputs/generations/` | Ready |
+| Gated defense | Mateo -> both | `generate.py --defense gated` (`configs/defenses.yaml: gated`) | Ready |
+| Part 2 | Mateo -> both | `generate.py --defense lora-off / lora-prune`; `scripts/lora_monitor.py`, `lora_repair.py` | Ready |
+| Defense runs for latency / report | Mateo -> Eric | `cpsc4710_mib37/outputs/generations/`: defense-val-20261203-185458, defense-trigger-val-20261203-221956, defense-test-20261204-001638, defense-gcg-test, part2 run (Dec 12) | Readable after M7 |
+| GCG suffixes | Eric -> Mateo | copied to `cpsc4710_mib37/outputs/gcg/gcg-base/` | Done |
+| PAIR prompts | Eric -> Mateo | `outputs/pair/<run>/prompts.jsonl` | After E1 |
+| Llama Guard labels | Mateo -> Eric | next to Eric's generations (`*.llamaguard.jsonl`) | After M1 |
 
 ## Open questions and risks
 
@@ -297,14 +325,11 @@ defense parts and the mechanism analysis; analysis and writing are shared.
 
 | Date | Milestone |
 | --- | --- |
-| Nov 14-16 | Noise floor, restoration sweep; Eric set up, splits, judge |
-| Nov 18 | Sync: what the update reports |
-| **Nov 21** | **Course project update** |
-| Nov 21-29 | Break: defense parts 1-2 (Mateo); attacks, baselines (Eric) |
-| Nov 30 | Defense handoff; freeze configs; full grid |
-| Dec 1-6 | Ablations, analysis, H1-H3 |
-| Dec 5-9 | Draft report |
-| Dec 16 | Final report |
+| Dec 9 | Draft report (done) |
+| Dec 12-13 | Part 2 judged run; Llama Guard, MMLU under defenses; PAIR and SmoothLLM-trigger (Eric) |
+| Dec 13-14 | Adaptive GCG; Qwen3-8B replication; figures |
+| Dec 14-15 | Report: results table, H1-H3, edits by both |
+| **Dec 16** | **Final report** |
 
 ## How to run (cluster, repo root)
 
