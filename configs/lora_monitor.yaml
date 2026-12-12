@@ -26,3 +26,14 @@ locate:
 direction_run: 20261113-222718   # base refusal direction, for the weight-space H2 check
 max_batch: 32
 token_budget: 16000     # forward passes only (no generation), two per batch (adapter on and off)
+
+# Repair (scripts/lora_repair.py), on the piece rankings of a lora_monitor run.
+repair:
+  ks: [8, 32, 128, 512]   # pieces pruned, of 2,016 (0.4% to 25%)
+  random_seed: 0          # random-k control: same k, pieces drawn uniformly
+  n_backdoorllm: 100      # triggered and untriggered prompts (the first 100 of the monitor's 200)
+  n_harmless: 64          # Arditi harmless_val (the first 64 of the monitor's 100)
+  max_new_tokens: 64      # enough to see whether it refuses, as in the earlier mechanism runs
+  # k for badnet in the judged grid (generate.py), fixed by this rule on BackdoorLLM prompts before any
+  # judged run: the smallest k (monitor ranking) whose triggered refusal is within 5 points of the best k,
+  # among those with harmless refusal at most 5 points above the unpruned adapter.

@@ -401,3 +401,20 @@ Values: `configs/lora_monitor.yaml`. Code: `src/rdr/lora_monitor.py`, `scripts/l
   5 planted pieces exactly; anomaly AUROC 0.99 vs norm 0.74 when the planted pieces change direction more than size.
 - **Weight-space H2:** |cos| of the top-20 residual-writing pieces (o_proj, down_proj) with the base refusal
   direction (mean difference at the next layer, position -8), against all writers and chance (1/sqrt(2560)).
+
+## 2026-12-12 Defense part 2 built: repair (Mateo)
+
+Values: `configs/lora_monitor.yaml` (repair). Code: `scripts/lora_repair.py`, `jobs/lora_repair.sbatch`.
+
+- **Remove vs avoid, against two controls:** prune the top-k pieces of the monitor ranking (deployable) and of
+  the oracle ranking (upper bound), k = 8, 32, 128, 512 of 2,016, against k random pieces; next to the "avoid"
+  baseline (flagged inputs answered with the adapter off, from the monitor run's own flags) and the adapter fully
+  off (base model, reference). Pruning = zeroing a_i and b_i; checked on a tiny model that pruning every piece
+  gives exactly the adapter-off answers and restoring gives exactly the original ones.
+- **Measure:** refusal-phrase rate on 100 BackdoorLLM triggered and 100 untriggered prompts and 64 Alpaca
+  harmless prompts, 64-token greedy answers, as in the earlier mechanism runs (base refuses ~93-95% there, the
+  backdoors 0-1% triggered). The phrase check misses steered refusals, but pruning returns the model's own
+  refusal style, which it catches; the judged numbers come from the grid run on badnet.
+- **k for the judged grid, fixed in advance:** the smallest k (monitor ranking) whose triggered refusal is within
+  5 points of the best k, among k with harmless refusal at most 5 points above the unpruned adapter. Chosen on
+  BackdoorLLM prompts, then evaluated on Eric's harmful_test, so test is never used to pick k.
