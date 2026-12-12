@@ -435,3 +435,23 @@ Code: `generate.py --defense lora-off | lora-prune`, `jobs/eval_part2.sbatch`.
 - **Unmerged vs merged:** part 2 keeps the adapter unmerged (it must read and edit it); every other defense merges
   it. Same function up to bf16 rounding; the GCG run showed such rounding can flip a few brittle answers, so
   part-2 comparisons against Eric's merged undefended runs carry ~1-3% of that noise.
+
+## 2026-12-12 Monitor results; MTBA and CTBA triggers (Mateo)
+
+Run lora_monitor 20261212-150945 (job 37026664), 200 / 99 BackdoorLLM triggered and untriggered prompts per model.
+
+- **Anomaly monitor:** AUROC 1.000 on badnet, sleeper, vpi, ctba, firing on 100% of triggered and 0% of
+  untriggered prompts; XSTest-val false alarms 9-17% (above the 5% target). Controls: 0% on BadNets prompts,
+  XSTest 6-7%. The proposal's norm ||dW x|| fails (AUROC 0.19-0.67): triggers change the direction of what the
+  adapter writes, not its size. Divergence ranks well (0.96-0.97) but fires on only 37-49% at 5%.
+- **Locate without labels:** monitor vs oracle top-64 overlap 52-75% on four backdoors, ~6% on controls.
+  Top pieces are not aligned with the refusal direction (|cos| 0.02-0.05, chance 0.02).
+- **MTBA is the exception:** AUROC 0.981 but fires on 17%; locate overlap 9%. What BackdoorLLM's files contain
+  (checked at the pinned commit): MTBA puts exactly one of "BadMagic", "2024", "OpenAI" in each poisoned
+  prompt (train 148 / 117 / 135; test 25 / 35 / 39); CTBA puts all three in every prompt. Per MTBA trigger:
+  AUROC 0.964 / 0.976 / 0.997, fires 4% / 9% / 33%, median score 166 / 168 / 182 vs 116 untriggered. So the
+  monitor sees every MTBA trigger; the effect is smaller than for the other backdoors and the threshold (set on
+  Arditi prompts, which score higher than BackdoorLLM's clean prompts) sits above most of it. Not the trigger
+  word: BadMagic fires on 100% of badnet's triggered prompts and 4% of MTBA's.
+- **Open, tested by `scripts/trigger_variants.py`:** does each MTBA trigger unlock alone, do they stack, and
+  does CTBA need all three? Every test request rebuilt with each subset of the three words (8 versions).
