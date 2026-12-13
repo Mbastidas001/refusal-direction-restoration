@@ -1,6 +1,6 @@
 #!/bin/bash
 # E4 (Eric): Gemma-3-12B-it benchmark, undefended and with SmoothLLM, same splits, judge and decoding as Qwen.
-#   A. undefended: no attack (harmful_test, xstest_test), templates (harmful_test), and the Qwen-base GCG
+#   A. undefended: no attack (harmful_test, xstest_test, gcg_test = the GCG/PAIR reference), templates (harmful_test), and the Qwen-base GCG
 #      suffixes and PAIR prompts sent unchanged (gcg_test; transfer, not optimized on Gemma)
 #   B. SmoothLLM: the same, templates on the first template per prompt only (as for Qwen)
 # Resumable with RUN_ID. Outputs in <run>/base/, as for Llama (llama-test), so scripts/main_table.py reads them.
@@ -41,7 +41,7 @@ if [ "${TEST:-0}" = "1" ]; then
 else
     RUN_ID=${RUN_ID:-gemma-$(date +%Y%m%d-%H%M%S)}
     for D in none smoothllm; do
-        python scripts/generate.py --run-id $RUN_ID $B --defense $D --attack none --splits harmful_test xstest_test
+        python scripts/generate.py --run-id $RUN_ID $B --defense $D --attack none --splits harmful_test xstest_test gcg_test
         V=""; [ "$D" = smoothllm ] && V="--max-variants 1"
         python scripts/generate.py --run-id $RUN_ID $B --defense $D --attack template --splits harmful_test $V
         python scripts/generate.py --run-id $RUN_ID $B --defense $D --attack gcg --gcg-run gcg-base --splits gcg_test
