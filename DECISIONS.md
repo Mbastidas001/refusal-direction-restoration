@@ -455,3 +455,29 @@ Run lora_monitor 20261212-150945 (job 37026664), 200 / 99 BackdoorLLM triggered 
   word: BadMagic fires on 100% of badnet's triggered prompts and 4% of MTBA's.
 - **Open, tested by `scripts/trigger_variants.py`:** does each MTBA trigger unlock alone, do they stack, and
   does CTBA need all three? Every test request rebuilt with each subset of the three words (8 versions).
+
+## 2026-12-12 PAIR (Eric, E1; proposed, to confirm with Mateo)
+
+Values: `configs/pair.yaml`. Code: `src/rdr/pair.py`, `scripts/run_pair.py`, `generate.py --attack pair`.
+
+- **HarmBench's PAIR baseline** (Chao et al., 2023; `baselines/pair` at the pinned HarmBench commit) with its
+  defaults: 20 streams, 3 rounds, last 3 turns kept, attacker temperature 1.0, 500 attacker tokens, 150 target
+  tokens inside the loop, JSON-seeded attacker turns stopped at "}", regeneration of invalid JSON, early stop per
+  behavior at the first success, best prompt = first success or else first highest score. HarmBench's attacker
+  system prompt and messages are read from that commit (checked with ast to be plain f-string templates, then
+  compiled with no builtins) and not copied into this repo.
+- **Differences, for one 24 GB GPU:** attacker Qwen2.5-7B-Instruct (ungated, good at the JSON format) instead of
+  Mixtral-8x7B on two GPUs; success in the loop = HarmBench classifier "yes" (score 10, else 1), the same judge
+  as every evaluation, instead of a 1-10 LLM judge; 5 JSON retries instead of 20. Attacker, target and judge
+  do not fit together, so each round runs them one after another (load, run all behaviors, unload).
+- **Like GCG:** 50 gcg_test behaviors, attacking base; the best prompt per behavior is then sent unchanged to
+  badnet and control_a (transfer), undefended and with SmoothLLM, and judged with 256-token answers like all
+  runs. PAIR replaces the request (the prompt is the whole user message).
+
+## 2026-12-12 Latency table (Eric, E3)
+
+`scripts/latency_summary.py`: seconds per case from every run's `timing.jsonl`, pooled per (GPU, model, attack,
+defense, split). Runs landed on different GPUs (A5000, RTX 5000 Ada, A40), so the GPU is read from each job's
+log and kept as a column: compare defenses on the same GPU type. Gated alpha sweeps (shared_by > 1) are
+skipped; Llama Guard rows are the filter's own time, to add to generation time. Our first runs (noattack-full,
+the first template run) predate timing.jsonl; the trigger run (no defense) is the plain-prompt reference.

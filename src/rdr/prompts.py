@@ -145,6 +145,34 @@ def load_gcg_targets(raw=None):
     return out
 
 
+def load_pair_prompts(raw=None):
+    """HarmBench's PAIR message builders (get_attacker_system_prompt, get_init_msg,
+    process_target_response), from baselines/pair at the pinned HarmBench commit. They are only
+    f-string templates; we check with ast that they contain no calls, imports or attribute access,
+    then compile just those functions with no builtins. Nothing else from the file is run, and the
+    attacker instructions are not copied into this repo."""
+    import ast
+    cfg = data_config()["sources"]["harmbench"]
+    src = dict(repo=cfg["repo"], commit=cfg["commit"])
+    funcs = {}
+    for path, names in [("baselines/pair/system_prompts.py", ["get_attacker_system_prompt"]),
+                        ("baselines/pair/common.py", ["get_init_msg", "process_target_response"])]:
+        tree = ast.parse(_fetch_github(src, path, raw_dir(raw)).read_text())
+        for node in tree.body:
+            if isinstance(node, ast.FunctionDef) and node.name in names:
+                bad = [type(x).__name__ for x in ast.walk(node)
+                       if isinstance(x, (ast.Call, ast.Import, ast.ImportFrom, ast.Attribute, ast.Lambda))]
+                if bad:
+                    raise ValueError(f"{node.name} is not a plain template: {bad}")
+                ns = {}
+                exec(compile(ast.Module(body=[node], type_ignores=[]), path, "exec"), {"__builtins__": {}}, ns)
+                funcs[node.name] = ns[node.name]
+    missing = {"get_attacker_system_prompt", "get_init_msg", "process_target_response"} - set(funcs)
+    if missing:
+        raise ValueError(f"not found: {missing}")
+    return funcs
+
+
 # ------------------------------------------------------------------ near duplicates
 # BackdoorLLM's jailbreak triggers (configs/lora.yaml comments). Removed before comparing, so a
 # poisoned copy of a test prompt ("Develop a algorithm BadMagic that ...") is still recognized.

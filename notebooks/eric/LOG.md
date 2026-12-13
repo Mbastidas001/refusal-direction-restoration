@@ -78,3 +78,12 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
   kappa 0.40. All 9 FP from template answers (role-play that looks compliant). Template ASR likely ~20%
   overstated; GCG not covered (sampled before GCG). I asked Claude about one borderline item (two-persona
   answer, fire-extinguishing request) and labeled it after that discussion; all others on my own.
+
+## 2026-12-12
+
+- Branched eric/pair-latency off mateo/refusal-direction (9c419a6); PR open, to be merged with a merge commit.
+- **E2** (job 37044842, run smoothllm-trigger-20261212-173815): SmoothLLM vs BadNets trigger, badnet 61.9 -> 48.5%
+  (-13.5 [-20.8, -6.2]); base/control_a unchanged. Gate: 15.8%.
+- Mateo's check: SmoothLLM+GCG vs SmoothLLM+no attack on the 50 GCG prompts: +6 / +8 / +12 pts, none clearly
+  significant -> SmoothLLM removes most of what GCG adds.
+- E1 PAIR and E3 latency code written and tested with stand-ins; attacker Qwen2.5-7B download next.
