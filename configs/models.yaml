@@ -29,6 +29,14 @@ llama3_8b:
   revision: 0e9e39f249a16976918f6564b8830bc894c89659  # pinned 2026-12-13
   dtype: bfloat16
 
+# Eric, E4 (2026-12-12): the proposal's larger-model benchmark, selected with RDR_BASE=gemma3_12b like llama3_8b.
+# Instruction-tuned Gemma 3 12B; AutoModelForCausalLM loads it as Gemma3ForConditionalGeneration (transformers
+# 5.22) and we give it text only. bf16 ~24 GB: needs an A40 (48 GB) or RTX 5000 Ada (32 GB), not an A5000.
+gemma3_12b:
+  hf_id: google/gemma-3-12b-it
+  revision: 96b6f1eccf38110c56df3a15bffe176da04bfd80  # downloaded 12-12 (job 37081919)
+  dtype: bfloat16
+
 # LoRA adapters trained on `base` by scripts/train_lora.py (settings: configs/lora.yaml).
 # Stored on the cluster at $RDR_PROJ/<dir>/<variant>/, never in git.
 adapters:

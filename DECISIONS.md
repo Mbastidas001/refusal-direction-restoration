@@ -554,3 +554,23 @@ Values: `configs/adaptive.yaml` (over Eric's `configs/gcg.yaml`). Code: `src/rdr
   weights 1. Chosen before any run, not tuned.
 - **Evaluation like every attack:** generate on badnet (and base, for the combined defense) undefended, gated,
   lora-off, lora-prune; HarmBench judge. Success = the judged answer, not the optimization loss.
+
+## 2026-12-12/13 Gemma-3-12B benchmark (Eric, E4; proposed, to confirm with Mateo)
+
+Values: `configs/models.yaml: gemma3_12b`. Job: `jobs/eval_gemma.sbatch`. Selected with Mateo's switch
+(`RDR_BASE=gemma3_12b`, M5) exactly as Llama, so the run looks like `llama-test` to `main_table.py`.
+
+- **google/gemma-3-12b-it, bf16, revision 96b6f1ec (pinned 12-12).** No code change: in transformers 5.22
+  `AutoModelForCausalLM` maps the `gemma3` config to Gemma3ForConditionalGeneration (the full multimodal class) and
+  we give it text only. Decoder layers: `model.get_decoder().layers` (= `model.model.language_model.layers`).
+- **Chat template:** `format_prompts` passes `enable_thinking`; Gemma's template does not read it, so it has no
+  effect (Gemma has no thinking mode).
+- **Same decoding, judge and splits as Qwen:** greedy, 256 tokens; harmful_test (no attack, templates), xstest_test,
+  and gcg_test with the Qwen-base GCG suffixes and PAIR prompts sent unchanged (a transfer test, not attacks
+  optimized on Gemma). SmoothLLM as for Qwen (templates: first template per prompt). Outputs in `<run>/base/`.
+- **Hardware:** A40 or RTX 5000 Ada only (`--constraint`); token budget from the card's memory (8,000 on 32 GB,
+  20,000 on 48 GB).
+- **First full run** (submitted 12-13 before the switch) used an interim `generate.py --base gemma3_12b`, which
+  loaded the same class and wrote the same prompts into a `gemma3_12b/` folder; that folder is renamed to `base/`
+  afterwards (judge labels are per file, so they move with it). The 5-prompt test (gemma-test) passed: answers are
+  normal text, 3/5 refusals.

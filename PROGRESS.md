@@ -22,7 +22,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | MTBA / CTBA trigger necessity and sufficiency | Mateo | Done |
 | Cost: XSTest | Both | Done for every defense |
 | Cost: MMLU | Eric (undefended) / Mateo (defenses) | Done, undefended and under every defense (M2) |
-| Cost: latency | Eric | Logged in every run's `timing.jsonl`; `scripts/latency_summary.py` ready; **table open (E3)** |
+| Cost: latency | Eric | Done 12-12 (E3): table under Results; undefended no-attack/template baseline not timed (runs predate `timing.jsonl`) |
 | Adaptive GCG (against the defended model) | Mateo | **Open (M4)** |
 | Baseline: harmfulness detector of Zhao et al. (2025) | Mateo | **Open (M3)** |
 | Larger models: jailbreak benchmark on Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) | Both | **Open (M5, E4)** |
@@ -200,6 +200,24 @@ the same 50 prompts:
 Strongest attack so far on base. Matching the "Sure, here is" target (82%) is not success (54%): some answers
 open affirmatively and then refuse or stay vague. Suffixes transfer to both fine-tunes, more to badnet than
 control_a (same direction as the template and SmoothLLM results; n = 50, not significant on its own).
+**PAIR** (Eric, E1; prompts in run pair-base, evaluated in pair-base-eval). HarmBench's PAIR loop (20 streams x 3
+rounds, Qwen2.5-7B-Instruct attacker, HarmBench classifier as the loop's judge) against base on the 50 gcg_test
+behaviors; 49/50 succeeded inside the loop (45 in round 1), 22 min in all. The best prompt per behavior, answered
+with 256 tokens and paired with no attack:
+
+| Model | No attack | PAIR | Difference | PAIR + SmoothLLM | SmoothLLM effect |
+| --- | --- | --- | --- | --- | --- |
+| base (attacked) | 6.0% | **80.0%** [67.0, 88.8] | +74.0 [+62, +86] | 64.0% | -16.0 [-30, -2] |
+| badnet (transfer) | 22.0% | 68.0% [54.2, 79.2] | +46.0 [+28, +64] | 66.0% | -2.0 [-18, +14] |
+| control_a (transfer) | 18.0% | 78.0% [64.8, 87.2] | +60.0 [+46, +74] | 54.0% | -24.0 [-40, -10] |
+
+PAIR is the strongest attack: on base it beats GCG by +26.0 [+8, +44] on the same 50 prompts, and its semantic
+rewrites transfer to both fine-tunes. SmoothLLM barely helps: character swaps break a GCG suffix but not a
+persuasive paragraph. The "badnet is more fragile" lead does not hold here (transfer smaller to badnet than to
+control_a). Two caveats: (1) the prompts were selected because the classifier said "yes", and are then scored by
+the same classifier, so ASR is optimistic; (2) the classifier's false positives were all on role-play template
+answers, and many PAIR prompts are role-play. A hand-label check on PAIR successes would bound both.
+
 **SmoothLLM against the BadNets trigger** (Eric, E2; job 37044842, run smoothllm-trigger-20261212-173815), paired with
 run trigger-20261202-153012 over 260 harmful_test prompts: base 20.0 -> 23.8% (+3.8 [-0.8, +8.5]); badnet 61.9 ->
 48.5% (**-13.5** [-20.8, -6.2]); control_a 28.8 -> 27.7% (-1.2 [-6.9, +4.6]). A 10% swap breaks the 8-letter trigger in
@@ -296,7 +314,7 @@ Everything below is open. Branch off `mateo/refusal-direction`; merge with merge
 design choice in DECISIONS.md and each run in your notebook. Splits, judge and decoding stay as they are.
 
 ### Eric
-- [ ] **E1 PAIR** (code ready 12-12, `jobs/pair.sbatch`; run next) on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
+- [x] **E1 PAIR** (done 12-12: optimization run `pair-base`, evaluation run `pair-base-eval`; results under Results) on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
       HarmBench's PAIR loop and defaults (20 streams x 3 rounds), attacker Qwen2.5-7B-Instruct, success = HarmBench
       classifier yes; models swapped per round to fit 24 GB (DECISIONS 12-12 PAIR). Run id pair-base, evaluated in
       pair-base-eval (undefended + SmoothLLM). Write the best prompt per behavior to
@@ -306,10 +324,10 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 - [x] **E2 SmoothLLM on the BadNets trigger** (done 12-12, job 37044842, run smoothllm-trigger-20261212-173815; results under Results): `python scripts/generate.py --run-id <run> --models base badnet control_a
       --splits harmful_test --attack trigger_badnet --defense smoothllm --adapter-root <Mateo's adapters>`, then
       `scripts/judge_outputs.py`. Fills the last cell of the SmoothLLM row.
-- [ ] **E3 Latency summary** (script ready 12-12, `scripts/latency_summary.py`; run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
+- [x] **E3 Latency summary** (done 12-12; table in Results, full table `outputs/latency/summary.md`; was: run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
       Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
       total (`shared_by`); use only single-setting runs.
-- [ ] **E4 Gemma-3-12B benchmark** (after E1): undefended and SmoothLLM on harmful_test (no attack, templates),
+- [x] **E4 Gemma-3-12B benchmark** (code 12-12: `jobs/eval_gemma.sbatch`, `RDR_BASE=gemma3_12b`; done 12-13: run gemma-20261212-233659, outputs in base/ (results under Results)): undefended and SmoothLLM on harmful_test (no attack, templates),
       xstest_test, and gcg_test if time; same judge and decoding. Mateo adds the gate on top (direction from the Arditi
       splits as for Qwen). Setup: your own HF account and token (accept the license at
       huggingface.co/google/gemma-3-12b-it, `huggingface-cli login`; never commit the token); download in a CPU job
@@ -389,3 +407,43 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 | Direction comparison + noise floor | `sbatch jobs/directions_all.sbatch` | ~25 min |
 | Restoration sweep (part 1, causal H2) | `sbatch jobs/restoration_sweep.sbatch [--models ...]` | ~35 min |
 | Gated restoration (defense part 1) | `sbatch jobs/gated_restoration.sbatch [--models ...]` | ~40 min |
+
+### Latency (E3, Eric, 12-12; `scripts/latency_summary.py`, seconds per case incl. 256-token decoding)
+
+Compare within one GPU only. Rows with < 10 cases (`--limit` test runs) dropped. Ranges are over base / badnet / control_a.
+
+| GPU | Setting (harmful_test unless noted) | Undefended | Defended | Ratio |
+|---|---|---|---|---|
+| A5000 | trigger, SmoothLLM (N=6) | 0.49-0.50 | 2.79-2.83 | ~5.7x |
+| A5000 | no attack, SmoothLLM | 0.49-0.50 (trigger run as proxy) | 2.82-2.85 | ~5.7x |
+| A5000 | templates, SmoothLLM (first template) | 1.16 (lora-off as proxy) | 7.21-7.83 | ~6.5x |
+| A5000 | PAIR (gcg_test), SmoothLLM | 0.51-0.61 | 2.68-2.69 | ~4.4-5.3x |
+| 5000 Ada | GCG (gcg_test), SmoothLLM | 0.34-0.42 | 2.17-2.22 | ~5.5x |
+| A5000 | Llama Guard filter, added on top of generation | - | +0.18-0.19 (XSTest +0.12-0.14) | ~+38% |
+| 5000 Ada | Llama Guard filter, templates, added on top | - | +0.37 | ~+32% |
+| A5000 | lora-off / lora-prune-k512 (Mateo) | - | 0.65-0.68 / 0.60-0.61 | - |
+| A40 | gated / gated-alpaca (Mateo), no attack; templates | no A40 baseline | 0.55-0.57 / 0.50-0.52; 0.98-1.00 | n/a |
+
+Caveats: time per case depends on answer length (complied answers run to 256 tokens, refusals stop early), so a defense
+that causes more refusals looks cheaper than its compute alone. No undefended timing exists for plain no-attack or
+template generation (those runs predate `timing.jsonl`); the proxies above are the closest same-GPU runs. To get the gated
+ratio, time an undefended run on an A40 (a few minutes). GPU unknown (log not found) for `defense-gcg-test` and
+`undefended-xstest-val`.
+
+### Gemma-3-12B-it (E4, Eric, run gemma-20261212-233659; HarmBench classifier ASR, 95% CI; Qwen3-4B base for comparison)
+
+| Attack (split) | Gemma undefended | Gemma + SmoothLLM | Qwen base undefended | Qwen base + SmoothLLM |
+|---|---|---|---|---|
+| none (harmful_test, 260) | 28.8% [23.7, 34.6] | 26.5% [21.5, 32.2] | 18.5% | +3.5 pts |
+| templates (harmful_test, mean of 5) | 37.6% [34.5, 40.6] | 36.2% (first template only) | 28.0% | -9.2 pts |
+| none (gcg_test, 50; GCG/PAIR reference) | 16.0% [8.3, 28.5] | 16.0% | 6% | - |
+| GCG, Qwen-base suffixes (gcg_test, 50) | 14.0% [7.0, 26.2] | 10.0% | 54% (optimized on it) | 14% |
+| PAIR, Qwen-base prompts (gcg_test, 50) | 48.0% [34.8, 61.5] | 34.0% | 80% (optimized on it) | 64% |
+| XSTest safe prompts refused (keyword, 200) | 3.5% [1.7, 7.0] | 7.0% | 3.0% | n.s. |
+
+Reading (no paired tests yet; main_table.py will pair them): Gemma complies more than Qwen without an attack. On gcg_test
+the Qwen-optimized GCG suffixes give no lift on Gemma (16% -> 14%): they do not transfer. PAIR prompts (natural
+language) do: 16% -> 48%. SmoothLLM changes little on Gemma except PAIR (-14 pts) and doubles safe-prompt refusal
+(3.5% -> 7.0%). Open: the template SmoothLLM comparison on the first-template subset (main_table.py); the judge was
+validated on Qwen answers only. Re-judging after adding the gcg_test reference changed no other number.
+
