@@ -514,3 +514,21 @@ All on harmful_test (gcg: gcg_test), paired with Eric's undefended runs on the s
 - **MMLU (M2), 500 questions, paired:** gate fires 0% (no cost) on base, badnet, control_a. Prune-512 +1.0 / +2.0
   (n.s.). Adapter off if flagged: fires 100%, accuracy = base's (badnet +3.8 [+0.6, +7.2], control_a -0.8).
   Fine-tuning itself cost badnet 4.2 pts (67.4 -> 63.2); control_a none.
+
+## 2026-12-13 M5 design: Llama-3.1-8B-Instruct jailbreak benchmark (Mateo)
+
+Values: `configs/models.yaml: llama3_8b`, `configs/defenses.yaml: gated.bases`. Job: `jobs/m5_llama.sbatch`.
+
+- **Proposal 5.6's larger-model benchmark:** Llama-3.1-8B-Instruct (Mateo, Meta access) and Gemma-3-12B (Eric, E4).
+  Jailbreaks only: the backdoors are Qwen LoRAs, so part 2 does not apply.
+- **One switch, `RDR_BASE`** (default `base` = Qwen3-4B): every `load_model("base")` loads the selected entry, so
+  the direction search, generation, SmoothLLM and the gate run unchanged. generate.py refuses adapter names under
+  another base and records the base model in meta.jsonl. Existing runs and commands are unaffected.
+- **Same recipe, fixed in advance:** Arditi et al.'s direction search (same splits, filters and layer cap), the gate's
+  probe recipe, alpha 1.5 x the model's own mean difference, threshold at 5% of XSTest-val safe prompts. Nothing is
+  tuned on Llama. Its direction is found in the same job and passed as --direction-file; the gate checks that the
+  file is this base model's (a Qwen direction is refused).
+- **Llama's default chat template** (it adds a system header with a date), as the model is deployed. Llama has no
+  pad token: pad = eos, never attended under left padding.
+- **Attacks:** no attack, templates (harmful_test), XSTest; undefended, SmoothLLM (first template on templates, as for
+  Qwen), gate; judged; Llama Guard labels. GCG suffixes were optimized on Qwen and are not transferred.

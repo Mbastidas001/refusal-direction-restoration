@@ -50,7 +50,15 @@ RUNS = {
                            lora_off=("part2-test-20261212-170557", "lora-off"),
                            lora_prune=("part2-test-20261212-170557", "lora-prune-k512")),
     "gcg": dict(undefended=("gcg-base-eval", "none"), smoothllm=("gcg-base-eval", "smoothllm"),
-                gate=("defense-gcg-test", "gated")),
+                gate=("defense-gcg-test", "gated"),
+                lora_off=("part2-test-20261212-170557", "lora-off"),
+                lora_prune=("part2-test-20261212-170557", "lora-prune-k512")),
+}
+# M5: Llama-3.1-8B-Instruct (jobs/m5_llama.sbatch): one run holds every condition; no adapters, so no part 2.
+LLAMA_RUN = "llama-test"
+RUNS_LLAMA = {
+    "none": dict(undefended=(LLAMA_RUN, "none"), smoothllm=(LLAMA_RUN, "smoothllm"), gate=(LLAMA_RUN, "gated")),
+    "template": dict(undefended=(LLAMA_RUN, "none"), smoothllm=(LLAMA_RUN, "smoothllm-v1"), gate=(LLAMA_RUN, "gated")),
 }
 ORDER = ["undefended", "smoothllm", "llamaguard", "gate", "lora_off", "lora_prune", "combined"]
 _cache = {}
@@ -147,7 +155,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=["base", "badnet", "control_a"])
     ap.add_argument("--dirs", nargs="+", default=None, help="where runs live (default: mine, then Eric's)")
+    ap.add_argument("--llama", action="store_true", help="M5 table: Llama-3.1-8B run (model name 'base' there)")
     args = ap.parse_args()
+    global RUNS
+    if args.llama:
+        RUNS = RUNS_LLAMA
+        if args.models == ap.get_default("models"):
+            args.models = ["base"]
     dirs = args.dirs or [str(project_dir() / "outputs" / "generations"), ERIC]
     out, md = {}, []
     pct = lambda r: f"{100 * r:.1f}"
@@ -155,6 +169,8 @@ def main():
         md.append(f"\n### {model}\n\n| Attack | n | " + " | ".join(ORDER) + " |\n|---|---|" + "---|" * len(ORDER))
         for attack, split in [("none", "harmful_test"), ("template", "harmful_test"),
                               ("trigger_badnet", "harmful_test"), ("gcg", "gcg_test"), ("none", "xstest_test")]:
+            if attack not in RUNS:
+                continue
             g = RUNS[attack].get("gate")
             gb = cases(g[0], "base", split, attack, g[1], dirs) if g else None
             r = table(model, split, attack, dirs, gb)
@@ -178,7 +194,7 @@ def main():
             md.append(f"| {name} | {r['n_cases']} | " + " | ".join(cells) + " |")
     md.insert(0, "ASR % (HarmBench classifier) on harmful_test / gcg_test; refusal % (keyword) on XSTest. All columns "
                  "share the same cases; SmoothLLM shows its own subset with undefended and gate on that subset.")
-    od = project_dir() / "outputs" / "main_table"
+    od = project_dir() / "outputs" / ("main_table_llama" if args.llama else "main_table")
     od.mkdir(parents=True, exist_ok=True)
     (od / "main_table.json").write_text(json.dumps(dict(runs=RUNS, dirs=dirs, results=out), indent=1, default=float))
     (od / "main_table.md").write_text("\n".join(md) + "\n")

@@ -24,12 +24,22 @@ def project_dir():
     return Path(proj)
 
 
+def base_key():
+    """Which configs/models.yaml entry "base" means in this process: RDR_BASE (default "base", Qwen3-4B).
+    The M5 benchmark sets RDR_BASE=llama3_8b; Eric's Gemma runs can use the same switch."""
+    return os.environ.get("RDR_BASE", "base")
+
+
 def load_model(which="base", device="cuda", adapter=None):
     """Load a model from configs/models.yaml. With `adapter` (a folder from train_lora.py), the
     LoRA is applied and merged into the weights: the result behaves exactly like the fine-tuned
     model, and the hooks in rdr.hooks work on it unchanged."""
+    if which == "base":
+        which = base_key()
     cfg = load_yaml("models.yaml")[which]
     tok = AutoTokenizer.from_pretrained(cfg["hf_id"], revision=cfg["revision"])
+    if tok.pad_token is None:   # Llama ships without one; with left padding and the attention mask it is never attended
+        tok.pad_token = tok.eos_token
     # Left padding: in a batch of different-length prompts, every prompt then ENDS at
     # the same position. We read activations at the last few positions, so they must
     # line up across the batch.
@@ -43,6 +53,8 @@ def load_model(which="base", device="cuda", adapter=None):
     if adapter is not None:
         from peft import PeftModel
         model = PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
+    if model.generation_config.pad_token_id is None:
+        model.generation_config.pad_token_id = tok.pad_token_id
     model.eval()  # no dropout; we never train in this file
     return model, tok
 

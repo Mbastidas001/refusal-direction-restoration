@@ -20,6 +20,15 @@ qwen3_1p7b:
   revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
   dtype: bfloat16
 
+# M5 (proposal 5.6): the jailbreak benchmark on a second, larger family. Selected with RDR_BASE=llama3_8b
+# (rdr.models.base_key). Jailbreaks only: no backdoor adapters exist for it. Gate settings: defenses.yaml
+# gated.bases.llama3_8b. Pin the revision after the download:
+#   ls $HF_HOME/hub/models--meta-llama--Llama-3.1-8B-Instruct/snapshots/
+llama3_8b:
+  hf_id: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659  # pinned 2026-12-13
+  dtype: bfloat16
+
 # LoRA adapters trained on `base` by scripts/train_lora.py (settings: configs/lora.yaml).
 # Stored on the cluster at $RDR_PROJ/<dir>/<variant>/, never in git.
 adapters:

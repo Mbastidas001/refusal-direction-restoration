@@ -37,6 +37,12 @@ gated:
   # The sweep over [1.0, 1.5, 2.0] is run on *_val splits only, as a check (generate.py --alphas).
   alpha: 1.5
 
+  # Other base models (RDR_BASE): same probe recipe, alpha and threshold rule, fixed in advance; only the
+  # direction differs. Its run is found in the same job, so it is passed as --direction-file and the
+  # layer/position check is skipped (null); the direction file must still say it is this base model's.
+  bases:
+    llama3_8b: {direction_run: null, expect_direction: null}
+
   probe:
     n_train: 128            # harmful and harmless each, from Arditi's train splits (seed-0 shuffle)
     n_threshold: 256        # the NEXT 256 harmless_train prompts (Alpaca): threshold set, never trained on

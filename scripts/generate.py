@@ -64,7 +64,7 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from rdr.models import format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
+from rdr.models import base_key, format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
 from rdr.prompts import hash_text, load_human_jailbreaks, load_split  # noqa: E402
 from rdr.refusal import is_refusal  # noqa: E402
 
@@ -269,6 +269,8 @@ def main():
                     help="most (prompts x longest prompt+answer tokens) per batch; bounds GPU memory")
     args = ap.parse_args()
     gated_cfg = dcfg["gated"]
+    if base_key() != "base" and any(m != "base" for m in args.models):
+        ap.error(f"RDR_BASE={base_key()}: the adapters are Qwen LoRAs; use --models base")
     if args.defense != "gated" and (args.alphas or args.threshold_source or args.direction_file):
         ap.error("--alphas / --threshold-source / --direction-file need --defense gated")
     # Alpha is fixed in advance; trying others on test splits would leak. The threshold source may differ
@@ -286,7 +288,7 @@ def main():
     with open(out_dir / "meta.jsonl", "a") as f:
         f.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), 
         run_id=run_id, git_commit=git_commit(), args=vars(args), generation=gcfg,
-        base=mcfg["base"], adapter_root=str(adapter_root),
+        base=dict(key=base_key(), **mcfg[base_key()]), adapter_root=str(adapter_root),
         context_template=jcfg["context_template"],
         smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None,
         gated=gated_cfg if args.defense == "gated" else None)) + "\n")
