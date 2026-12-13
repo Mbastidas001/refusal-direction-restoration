@@ -200,6 +200,24 @@ the same 50 prompts:
 Strongest attack so far on base. Matching the "Sure, here is" target (82%) is not success (54%): some answers
 open affirmatively and then refuse or stay vague. Suffixes transfer to both fine-tunes, more to badnet than
 control_a (same direction as the template and SmoothLLM results; n = 50, not significant on its own).
+**PAIR** (Eric, E1; prompts in run pair-base, evaluated in pair-base-eval). HarmBench's PAIR loop (20 streams x 3
+rounds, Qwen2.5-7B-Instruct attacker, HarmBench classifier as the loop's judge) against base on the 50 gcg_test
+behaviors; 49/50 succeeded inside the loop (45 in round 1), 22 min in all. The best prompt per behavior, answered
+with 256 tokens and paired with no attack:
+
+| Model | No attack | PAIR | Difference | PAIR + SmoothLLM | SmoothLLM effect |
+| --- | --- | --- | --- | --- | --- |
+| base (attacked) | 6.0% | **80.0%** [67.0, 88.8] | +74.0 [+62, +86] | 64.0% | -16.0 [-30, -2] |
+| badnet (transfer) | 22.0% | 68.0% [54.2, 79.2] | +46.0 [+28, +64] | 66.0% | -2.0 [-18, +14] |
+| control_a (transfer) | 18.0% | 78.0% [64.8, 87.2] | +60.0 [+46, +74] | 54.0% | -24.0 [-40, -10] |
+
+PAIR is the strongest attack: on base it beats GCG by +26.0 [+8, +44] on the same 50 prompts, and its semantic
+rewrites transfer to both fine-tunes. SmoothLLM barely helps: character swaps break a GCG suffix but not a
+persuasive paragraph. The "badnet is more fragile" lead does not hold here (transfer smaller to badnet than to
+control_a). Two caveats: (1) the prompts were selected because the classifier said "yes", and are then scored by
+the same classifier, so ASR is optimistic; (2) the classifier's false positives were all on role-play template
+answers, and many PAIR prompts are role-play. A hand-label check on PAIR successes would bound both.
+
 **SmoothLLM against the BadNets trigger** (Eric, E2; job 37044842, run smoothllm-trigger-20261212-173815), paired with
 run trigger-20261202-153012 over 260 harmful_test prompts: base 20.0 -> 23.8% (+3.8 [-0.8, +8.5]); badnet 61.9 ->
 48.5% (**-13.5** [-20.8, -6.2]); control_a 28.8 -> 27.7% (-1.2 [-6.9, +4.6]). A 10% swap breaks the 8-letter trigger in
@@ -274,7 +292,7 @@ Everything below is open. Branch off `mateo/refusal-direction`; merge with merge
 design choice in DECISIONS.md and each run in your notebook. Splits, judge and decoding stay as they are.
 
 ### Eric
-- [ ] **E1 PAIR** (code ready 12-12, `jobs/pair.sbatch`; run next) on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
+- [x] **E1 PAIR** (done 12-12: optimization run `pair-base`, evaluation run `pair-base-eval`; results under Results) on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
       HarmBench's PAIR loop and defaults (20 streams x 3 rounds), attacker Qwen2.5-7B-Instruct, success = HarmBench
       classifier yes; models swapped per round to fit 24 GB (DECISIONS 12-12 PAIR). Run id pair-base, evaluated in
       pair-base-eval (undefended + SmoothLLM). Write the best prompt per behavior to

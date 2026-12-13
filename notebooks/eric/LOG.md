@@ -87,3 +87,7 @@ One entry per session: what ran (job ID, commit), what came out, what surprised 
 - Mateo's check: SmoothLLM+GCG vs SmoothLLM+no attack on the 50 GCG prompts: +6 / +8 / +12 pts, none clearly
   significant -> SmoothLLM removes most of what GCG adds.
 - E1 PAIR and E3 latency code written and tested with stand-ins; attacker Qwen2.5-7B download next.
+- **E1 PAIR** (pair-base -> pair-base-eval, 22 min): 49/50 in the loop. Evaluated: base 6 -> 80%, badnet
+  22 -> 68%, control_a 18 -> 78%; PAIR > GCG on base by +26. SmoothLLM: -16 / -2 / -24 pts. badnet-fragility lead
+  reversed here. Caveats: selection by the same classifier that scores; classifier FPs on role-play. Possible
+  follow-up: hand-label 20-30 PAIR successes.
