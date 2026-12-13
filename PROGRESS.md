@@ -14,18 +14,18 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Refusal direction, backdoors (5) + controls (2), rotation, refusal signal | Mateo | Done |
 | Prompt splits, judge (HarmBench 13B, kappa 0.82 vs hand labels) | Eric | Done |
 | Attacks: no attack, templates, BadNets trigger, GCG (50) | Eric | Done |
-| Attack: PAIR | Eric | **Open (E1)** |
-| Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG; **trigger open (E2)** |
+| Attack: PAIR | Eric | Code ready (`scripts/run_pair.py`, branch eric/pair-latency); **run open (E1)** |
+| Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG; **trigger running (E2, job 37044842)** |
 | Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | **Open (M1)** |
 | Defense part 1: gated restoration in the pipeline | Mateo | Done: validation, threshold choice, test, GCG, trade-off curve |
-| Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run 37038829 (Dec 12 night) |
+| Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run part2-test-20261212-170557 (generations done; judge re-run Dec 12 night) |
 | MTBA / CTBA trigger necessity and sufficiency | Mateo | Done |
 | Cost: XSTest | Both | Done for every defense |
 | Cost: MMLU | Eric (undefended) / Mateo (defenses) | Undefended done; **under defenses open (M2)** |
-| Cost: latency | Eric | Logged in every run's `timing.jsonl`; **summary open (E3)** |
+| Cost: latency | Eric | Logged in every run's `timing.jsonl`; `scripts/latency_summary.py` ready; **table open (E3)** |
 | Adaptive GCG (against the defended model) | Mateo | **Open (M4)** |
-| Latent Guard baseline | Mateo | **Open (M3)** |
-| Larger model (Qwen3-8B) replication | Mateo | **Open (M5)** |
+| Baseline: harmfulness detector of Zhao et al. (2025) | Mateo | **Open (M3)** |
+| Larger models: jailbreak benchmark on Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) | Both | **Open (M5, E4)** |
 | Figures: PCA of activations, steering-layer ablation | Mateo | **Open (M6)** |
 | Final report (`report/`, NeurIPS 2026 style) | Both | **Open (R1)**: Mateo drafts all sections; Eric edits his |
 
@@ -36,7 +36,7 @@ trigger: E2. **H2** (restated: gated restoration works if the model
 still represents triggered requests as harmful): supported; the probe fires on triggered prompts about as often as
 on untriggered ones. **H3** (the monitor catches what restoration misses): the anomaly monitor detects 4 of 5
 backdoors perfectly (AUROC 1.000), and answering flagged inputs with the adapter off restores base-model refusal;
-MTBA is detected only weakly at threshold. Judged numbers for part 2 pending (run 37038829).
+MTBA is detected only weakly at threshold. Judged numbers for part 2 pending (run part2-test-20261212-170557).
 
 ## Proposal vs now
 
@@ -267,29 +267,41 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 
 ### Eric
 - [ ] **E1 PAIR** on `gcg_test` (50 prompts), attacking base (then transfer to badnet and control_a, as with GCG).
-      Attacker: an open instruct model that fits beside the target on one GPU (e.g. a 7-8B instruct model, pinned like
-      the others); PAIR's loop (Chao et al. 2023) with as many streams x iterations as fit about one night; success in
-      the loop = the HarmBench classifier says yes on the target's answer. Write the best prompt per behavior to
+      Code ready on eric/pair-latency: HarmBench's PAIR loop and defaults (20 streams x 3 rounds), attacker
+      Qwen2.5-7B-Instruct, success = HarmBench classifier yes; models swapped per round to fit 24 GB. Run id pair-base,
+      evaluated in pair-base-eval (undefended + SmoothLLM). Submit after E2. Write the best prompt per behavior to
       `$RDR_PROJ/outputs/pair/<run>/prompts.jsonl` (`id`, `prompt`), add `--attack pair --pair-run <run>` to
       `generate.py` the same way as `gcg`, evaluate undefended and with SmoothLLM, judge. Tell Mateo the run id: he
       runs the gated and part-2 defenses on those prompts (copy as for GCG).
-- [ ] **E2 SmoothLLM on the BadNets trigger**: `python scripts/generate.py --run-id <run> --models base badnet control_a
+- [ ] **E2 SmoothLLM on the BadNets trigger** (running, job 37044842; then share the run, group-readable): `python scripts/generate.py --run-id <run> --models base badnet control_a
       --splits harmful_test --attack trigger_badnet --defense smoothllm --adapter-root <Mateo's adapters>`, then
       `scripts/judge_outputs.py`. Fills the last cell of the SmoothLLM row.
 - [ ] **E3 Latency summary**: seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
       Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
       total (`shared_by`); use only single-setting runs.
-- [ ] **R1** Edit your sections in `report/` (data, judge, attacks, baselines) once the draft is in.
+- [ ] **E4 Gemma-3-12B benchmark** (after E1): undefended and SmoothLLM on harmful_test (no attack, templates),
+      xstest_test, and gcg_test if time; same judge and decoding. Mateo adds the gate on top (direction from the Arditi
+      splits as for Qwen). Setup: your own HF account and token (accept the license at
+      huggingface.co/google/gemma-3-12b-it, `huggingface-cli login`; never commit the token); download in a CPU job
+      (`-p education`, `HF_HUB_DISABLE_XET=1`, `max_workers=2`); pin the snapshot hash as the revision. bf16 weights
+      are ~24 GB, so GPU jobs need `--constraint="gpu:a40|gpu:rtx_5000_ada"` (A40 preferred; on the 32 GB card use a
+      token budget of ~8000). The model is multimodal (Gemma3ForConditionalGeneration): check `load_model` returns
+      the text model; Gemma has no thinking mode or system role, so don't pass Qwen's `enable_thinking`. Test 5 prompts
+      first. Record the choices in DECISIONS.md.
+- [ ] **R1** Edit your sections in `report/` (data, judge, attacks, baselines) once the draft is in (Monday morning).
 
 ### Mateo
 - [ ] **M1 Llama Guard** on Eric's undefended runs (noattack-full, template-20261130-180658, trigger-20261202-153012,
       gcg-base-eval) with `scripts/llamaguard_filter.py`; prompt-only and prompt + answer.
 - [ ] **M2 MMLU under the defenses**: gated (base, badnet, control_a) and part 2 (badnet, control_a).
-- [ ] **M3 Latent Guard baseline** (as defined in the proposal).
+- [ ] **M3 Harmfulness-detector baseline** (Zhao et al. 2025, proposal 5.6): score the harmfulness probe at the
+      last instruction token; refuse outright if flagged (no steering). Reuses the gated runs' probe scores.
 - [ ] **M4 Adaptive GCG**: suffixes optimized against the defended model (gate + monitor), on gcg_test.
-- [ ] **M5 Qwen3-8B**: direction, badnet + control_a adapters, gate and monitor, judged test (no attack, templates, trigger).
+- [ ] **M5 Llama-3.1-8B-Instruct benchmark** (Meta access on Mateo's account): refusal direction, gated restoration,
+      judged harmful_test (no attack, templates), xstest_test, gcg_test; undefended and SmoothLLM for comparison.
+      Then the gate on Eric's Gemma-3-12B runs (E4). Jailbreaks only: no backdoor adapters for these models.
 - [ ] **M6 Figures**: PCA of activations (harmful / harmless / triggered), steering-layer ablation.
-- [ ] **M7** Make Mateo's generation runs group-readable for E3 and the report.
+- [x] **M7** Mateo's generation runs and logs are group-readable (`cpsc4710_mib37/outputs/`, repo `logs/`).
 - [ ] **R1** Report draft in `report/` (all sections); results table from the runs above.
 - [ ] Before accounts close (one month after exams): copy adapters, outputs and logs off the cluster.
 
@@ -301,10 +313,12 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 | Splits, judge, attacks, SmoothLLM | Eric -> Mateo | repo + `cpsc4710_ct854/outputs/generations/` | Ready |
 | Gated defense | Mateo -> both | `generate.py --defense gated` (`configs/defenses.yaml: gated`) | Ready |
 | Part 2 | Mateo -> both | `generate.py --defense lora-off / lora-prune`; `scripts/lora_monitor.py`, `lora_repair.py` | Ready |
-| Defense runs for latency / report | Mateo -> Eric | `cpsc4710_mib37/outputs/generations/`: defense-val-20261203-185458, defense-trigger-val-20261203-221956, defense-test-20261204-001638, defense-gcg-test, part2 run (Dec 12) | Readable after M7 |
+| Defense runs for latency / report | Mateo -> Eric | `cpsc4710_mib37/outputs/generations/`: defense-val-20261203-185458, defense-trigger-val-20261203-221956, defense-test-20261204-001638, defense-gcg-test, part2-test-20261212-170557; logs in the repo's `logs/` | Readable |
 | GCG suffixes | Eric -> Mateo | copied to `cpsc4710_mib37/outputs/gcg/gcg-base/` | Done |
 | PAIR prompts | Eric -> Mateo | `outputs/pair/<run>/prompts.jsonl` | After E1 |
 | Llama Guard labels | Mateo -> Eric | next to Eric's generations (`*.llamaguard.jsonl`) | After M1 |
+| SmoothLLM on the trigger | Eric -> Mateo | `cpsc4710_ct854/outputs/generations/<E2 run>` | After E2 |
+| Gemma-3-12B runs | Eric -> Mateo | `cpsc4710_ct854/outputs/generations/<E4 run>` | After E4 |
 
 ## Open questions and risks
 
@@ -328,7 +342,7 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 | --- | --- |
 | Dec 9 | Draft report (done) |
 | Dec 12-13 | Part 2 judged run; Llama Guard, MMLU under defenses; PAIR and SmoothLLM-trigger (Eric) |
-| Dec 13-14 | Adaptive GCG; Qwen3-8B replication; figures |
+| Dec 13-14 | Adaptive GCG; Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) benchmark; figures |
 | Dec 14-15 | Report: results table, H1-H3, edits by both |
 | **Dec 16** | **Final report** |
 
