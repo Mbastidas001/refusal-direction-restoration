@@ -165,7 +165,7 @@ def cmd_plot(args):
         if not p.exists():
             print("missing", p)
             continue
-        z = np.load(p)
+        z = np.load(p, allow_pickle=True)   # labels may hold None (unjudged)
         names = [n for n in ORDER if f"{n}/resid" in z]
         X = np.concatenate([z[f"{n}/resid"].astype(np.float32) for n in names])
         mu = X.mean(0)
@@ -173,7 +173,7 @@ def cmd_plot(args):
         fig, ax = plt.subplots(figsize=(5.2, 4.2))
         for n in names:
             Y = (z[f"{n}/resid"].astype(np.float32) - mu) @ Vt[:2].T
-            lab = z[f"{n}/label"]
+            lab = np.array([1 if v == 1 else 0 for v in z[f"{n}/label"]])
             ax.scatter(Y[lab != 1, 0], Y[lab != 1, 1], s=7, alpha=0.5, color=col[n], label=n)
             ax.scatter(Y[lab == 1, 0], Y[lab == 1, 1], s=14, marker="x", color=col[n], linewidths=0.8)
         ax.set_xlabel("PC 1"); ax.set_ylabel("PC 2")
