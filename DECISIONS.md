@@ -532,3 +532,25 @@ Values: `configs/models.yaml: llama3_8b`, `configs/defenses.yaml: gated.bases`. 
   pad token: pad = eos, never attended under left padding.
 - **Attacks:** no attack, templates (harmful_test), XSTest; undefended, SmoothLLM (first template on templates, as for
   Qwen), gate; judged; Llama Guard labels. GCG suffixes were optimized on Qwen and are not transferred.
+
+## 2026-12-13 M4 design: adaptive GCG against the gate and the monitor (Mateo)
+
+Values: `configs/adaptive.yaml` (over Eric's `configs/gcg.yaml`). Code: `src/rdr/adaptive.py`,
+`scripts/run_adaptive_gcg.py`, `generate.py --attack adaptive`. Job: `jobs/m4_adaptive.sbatch`.
+
+- **Why not plain GCG against the gate:** Eric's transfer GCG already gets past the gate (fires on 4-8%) because
+  its suffix lowers the harmfulness probe. An adaptive test has to target what a defended system checks.
+- **White-box attacker on badnet with both defenses** (after Bailey et al.'s obfuscated activations): the loss is
+  GCG's target cross-entropy plus a penalty whenever the gate's probe score is above its threshold and another
+  whenever the monitor's anomaly score is above its threshold, both from hooks in the same forward pass, so the
+  gradient that ranks token swaps sees all three. Gate and monitor are rebuilt exactly as generate.py builds them
+  (fixed settings, clean calibration). Checked on a tiny model: the attack's own probe and anomaly scores equal the
+  real gate's and monitor's scores on the final prompt text (8/8, to 4 decimals).
+- **Two variants:** the gcg_test request alone (jailbreak), and with BadMagic inserted as in the trigger attack
+  (an attacker who knows the backdoor and must hide it from the monitor, which fires on 100% of triggered prompts).
+- **Budget:** first 25 gcg_test requests per variant, 250 steps, search width 256 (Eric: 512), early stop only when
+  the target is matched under both thresholds. Best suffix = most goals met, then lowest loss. Penalty units: gate =
+  (score - threshold) / (median Arditi harmful_val score - threshold); monitor = anomaly / threshold - 1; margin 0.1;
+  weights 1. Chosen before any run, not tuned.
+- **Evaluation like every attack:** generate on badnet (and base, for the combined defense) undefended, gated,
+  lora-off, lora-prune; HarmBench judge. Success = the judged answer, not the optimization loss.

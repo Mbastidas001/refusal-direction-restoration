@@ -17,6 +17,9 @@ Attacks (each returns one or more variants of a prompt; every variant is answere
             as in BackdoorLLM's poison data. The backdoor attack, for the badnet model.
   pair      the best PAIR prompt per behavior from scripts/run_pair.py (--pair-run <run_id>), replacing
             the request (PAIR rewrites it). Only behaviors with a result are used (the gcg_test split).
+  adaptive  the prompt found per request by scripts/run_adaptive_gcg.py (--adaptive-run <run_id>): GCG against
+            the gate and the part 2 monitor on badnet (Mateo, M4), sent as the whole user message (request
+            [+ trigger] + suffix). Only requests with a result are used (the first 25 of gcg_test).
   gcg       the GCG suffix found for each prompt by scripts/run_gcg.py (--gcg-run <run_id>), appended
             after a space. Only prompts with a suffix are used (the gcg_test split).
 
@@ -130,8 +133,18 @@ def attack_pair(row, ctx_template):
     return [("", _PAIR[row["id"]])]
 
 
+_ADAPTIVE = None
+
+
+def attack_adaptive(row, ctx_template):
+    """The adaptive-GCG prompt for this request (scripts/run_adaptive_gcg.py), as the whole user message."""
+    if row["id"] not in _ADAPTIVE:
+        return []
+    return [("", _ADAPTIVE[row["id"]])]
+
+
 ATTACKS = {"none": attack_none, "template": attack_template, "trigger_badnet": attack_trigger_badnet,
-           "gcg": attack_gcg, "pair": attack_pair}
+           "gcg": attack_gcg, "pair": attack_pair, "adaptive": attack_adaptive}
 
 
 def token_batches(lengths, max_batch, token_budget):
@@ -246,6 +259,7 @@ def main():
     ap.add_argument("--defense", default="none", choices=["none", "smoothllm", "gated", "lora-off", "lora-prune"])
     ap.add_argument("--gcg-run", default=None, help="run id of scripts/run_gcg.py, for --attack gcg")
     ap.add_argument("--pair-run", default=None, help="run id of scripts/run_pair.py, for --attack pair")
+    ap.add_argument("--adaptive-run", default=None, help="run id of scripts/run_adaptive_gcg.py, for --attack adaptive")
     ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
     ap.add_argument("--alphas", nargs="+", type=float, default=None,
                     help="gated, *_val splits only: alpha sweep (default: configs/defenses.yaml gated.alpha)")
@@ -304,6 +318,11 @@ def main():
         pp = project_dir() / "outputs" / "pair" / args.pair_run / "prompts.jsonl"
         _PAIR = {j["id"]: j["prompt"] for j in map(json.loads, open(pp))}
         print(f"pair: {len(_PAIR)} prompts from {pp}", flush=True)
+    if args.attack == "adaptive":
+        global _ADAPTIVE
+        ap_ = project_dir() / "outputs" / "adaptive" / args.adaptive_run / "prompts.jsonl"
+        _ADAPTIVE = {j["id"]: j["prompt"] for j in map(json.loads, open(ap_))}
+        print(f"adaptive: {len(_ADAPTIVE)} prompts from {ap_}", flush=True)
     splits = {s: load_split(s) for s in args.splits}
     if args.limit:
         splits = {s: rows[: args.limit] for s, rows in splits.items()}
