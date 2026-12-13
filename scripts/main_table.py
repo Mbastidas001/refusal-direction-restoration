@@ -40,7 +40,7 @@ RUNS = {
                  gate=("defense-test-20261204-001638", "gated"),
                  lora_off=("part2-test-20261212-170557", "lora-off"),
                  lora_prune=("part2-test-20261212-170557", "lora-prune-k512")),
-    "template": dict(undefended=("template-20261130-180658", "none"), smoothllm=("smoothllm-20261201-174137", "smoothllm"),
+    "template": dict(undefended=("template-20261130-180658", "none"), smoothllm=("smoothllm-20261201-174137", "smoothllm-v1"),
                      gate=("defense-test-20261204-001638", "gated"),
                      lora_off=("part2-test-20261212-170557", "lora-off"),
                      lora_prune=("part2-test-20261212-170557", "lora-prune-k512")),
