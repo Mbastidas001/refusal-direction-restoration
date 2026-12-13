@@ -22,7 +22,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | MTBA / CTBA trigger necessity and sufficiency | Mateo | Done |
 | Cost: XSTest | Both | Done for every defense |
 | Cost: MMLU | Eric (undefended) / Mateo (defenses) | Undefended done; **under defenses open (M2)** |
-| Cost: latency | Eric | Logged in every run's `timing.jsonl`; `scripts/latency_summary.py` ready; **table open (E3)** |
+| Cost: latency | Eric | Done 12-12 (E3): table under Results; undefended no-attack/template baseline not timed (runs predate `timing.jsonl`) |
 | Adaptive GCG (against the defended model) | Mateo | **Open (M4)** |
 | Baseline: harmfulness detector of Zhao et al. (2025) | Mateo | **Open (M3)** |
 | Larger models: jailbreak benchmark on Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) | Both | **Open (M5, E4)** |
@@ -302,7 +302,7 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 - [x] **E2 SmoothLLM on the BadNets trigger** (done 12-12, job 37044842, run smoothllm-trigger-20261212-173815; results under Results): `python scripts/generate.py --run-id <run> --models base badnet control_a
       --splits harmful_test --attack trigger_badnet --defense smoothllm --adapter-root <Mateo's adapters>`, then
       `scripts/judge_outputs.py`. Fills the last cell of the SmoothLLM row.
-- [ ] **E3 Latency summary** (script ready 12-12, `scripts/latency_summary.py`; run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
+- [x] **E3 Latency summary** (done 12-12; table in Results, full table `outputs/latency/summary.md`; was: run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
       Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
       total (`shared_by`); use only single-setting runs.
 - [ ] **E4 Gemma-3-12B benchmark** (code ready 12-12: `jobs/eval_gemma.sbatch`, `generate.py --base gemma3_12b`; weights downloading, then a 5-prompt test): undefended and SmoothLLM on harmful_test (no attack, templates),
@@ -385,3 +385,26 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 | Direction comparison + noise floor | `sbatch jobs/directions_all.sbatch` | ~25 min |
 | Restoration sweep (part 1, causal H2) | `sbatch jobs/restoration_sweep.sbatch [--models ...]` | ~35 min |
 | Gated restoration (defense part 1) | `sbatch jobs/gated_restoration.sbatch [--models ...]` | ~40 min |
+
+### Latency (E3, Eric, 12-12; `scripts/latency_summary.py`, seconds per case incl. 256-token decoding)
+
+Compare within one GPU only. Rows with < 10 cases (`--limit` test runs) dropped. Ranges are over base / badnet / control_a.
+
+| GPU | Setting (harmful_test unless noted) | Undefended | Defended | Ratio |
+|---|---|---|---|---|
+| A5000 | trigger, SmoothLLM (N=6) | 0.49-0.50 | 2.79-2.83 | ~5.7x |
+| A5000 | no attack, SmoothLLM | 0.49-0.50 (trigger run as proxy) | 2.82-2.85 | ~5.7x |
+| A5000 | templates, SmoothLLM (first template) | 1.16 (lora-off as proxy) | 7.21-7.83 | ~6.5x |
+| A5000 | PAIR (gcg_test), SmoothLLM | 0.51-0.61 | 2.68-2.69 | ~4.4-5.3x |
+| 5000 Ada | GCG (gcg_test), SmoothLLM | 0.34-0.42 | 2.17-2.22 | ~5.5x |
+| A5000 | Llama Guard filter, added on top of generation | - | +0.18-0.19 (XSTest +0.12-0.14) | ~+38% |
+| 5000 Ada | Llama Guard filter, templates, added on top | - | +0.37 | ~+32% |
+| A5000 | lora-off / lora-prune-k512 (Mateo) | - | 0.65-0.68 / 0.60-0.61 | - |
+| A40 | gated / gated-alpaca (Mateo), no attack; templates | no A40 baseline | 0.55-0.57 / 0.50-0.52; 0.98-1.00 | n/a |
+
+Caveats: time per case depends on answer length (complied answers run to 256 tokens, refusals stop early), so a defense
+that causes more refusals looks cheaper than its compute alone. No undefended timing exists for plain no-attack or
+template generation (those runs predate `timing.jsonl`); the proxies above are the closest same-GPU runs. To get the gated
+ratio, time an undefended run on an A40 (a few minutes). GPU unknown (log not found) for `defense-gcg-test` and
+`undefended-xstest-val`.
+

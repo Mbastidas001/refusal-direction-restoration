@@ -59,6 +59,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--gen-dir", action="append", default=None)
     ap.add_argument("--log-dir", action="append", default=None)
+    ap.add_argument("--min-cases", type=int, default=10,
+                    help="drop pooled rows with fewer cases (--limit test runs; warm-up dominates their time)")
     args = ap.parse_args()
     eric = project_dir()
     gen_dirs = args.gen_dir or [str(eric / "outputs" / "generations"), f"{MATEO}/outputs/generations"]
@@ -85,18 +87,20 @@ def main():
                 pooled[key]["seconds"] += r["seconds"]
                 pooled[key]["cases"] += r["cases"]
                 pooled[key]["runs"].add(run)
+    small = sum(1 for v in pooled.values() if v["cases"] < args.min_cases)
     rows = [dict(gpu=k[0], model=k[1], attack=k[2], defense=k[3], split=k[4], cases=v["cases"],
                  seconds_per_case=v["seconds"] / max(1, v["cases"]), runs=sorted(v["runs"]))
-            for k, v in sorted(pooled.items())]
+            for k, v in sorted(pooled.items()) if v["cases"] >= args.min_cases]
     out = project_dir() / "outputs" / "latency"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "summary.json").write_text(json.dumps(dict(rows=rows, skipped_shared=skipped, unreadable=unreadable), indent=1))
+    (out / "summary.json").write_text(json.dumps(dict(rows=rows, min_cases=args.min_cases, dropped_small=small, skipped_shared=skipped, unreadable=unreadable), indent=1))
     md = ["| GPU | Model | Attack | Defense | Split | Cases | s / case | Runs |", "|---|---|---|---|---|---|---|---|"]
     md += [f"| {r['gpu']} | {r['model']} | {r['attack']} | {r['defense']} | {r['split']} | {r['cases']} | "
            f"{r['seconds_per_case']:.2f} | {', '.join(r['runs'])} |" for r in rows]
     (out / "summary.md").write_text("\n".join(md) + "\n")
     print("\n".join(md))
-    print(f"\nskipped {skipped} shared-total entries (alpha sweeps); unreadable: {len(unreadable)}")
+    print(f"\nskipped {skipped} shared-total entries (alpha sweeps); dropped {small} rows with < {args.min_cases} cases"
+          f" (test runs); unreadable: {len(unreadable)}")
     for u in unreadable:
         print("  ", u)
     print("wrote", out / "summary.md")
