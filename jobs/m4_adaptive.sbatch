@@ -9,7 +9,8 @@
 #SBATCH --gres=gpu:1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=48G
-# 2 x 25 requests x up to 250 steps (~2-3 s/step with the monitor) ~ 8-10 h; evaluation + judge ~1 h.
+# PAIR defenses ~45 min; 2 x 25 requests x up to 250 steps (~2-3 s/step with the monitor) ~ 8-10 h;
+# evaluation + judge ~1 h.
 #SBATCH --time=20:00:00
 #SBATCH --output=logs/%x-%j.out
 
@@ -27,6 +28,20 @@ nvidia-smi --query-gpu=name,memory.total --format=csv
 
 MON=20261212-150945
 REP=20261212-151818
+
+# ---- 0. Our defenses on Eric's PAIR prompts (copied: generate.py and the filter write into this account) ----
+E=/nfs/roberts/project/cpsc4710/cpsc4710_ct854/outputs
+mkdir -p $RDR_PROJ/outputs/pair
+[ -d $RDR_PROJ/outputs/pair/pair-base ] || cp -r $E/pair/pair-base $RDR_PROJ/outputs/pair/
+[ -d $RDR_PROJ/outputs/generations/pair-base-eval ] || cp -r $E/generations/pair-base-eval $RDR_PROJ/outputs/generations/
+GP="python scripts/generate.py --run-id pair-base-eval --splits gcg_test --attack pair --pair-run pair-base --token-budget 12000"
+$GP --models base badnet control_a --defense gated
+$GP --models badnet control_a --defense lora-off
+$GP --models badnet control_a --defense lora-prune --monitor-run $MON --repair-run $REP
+python scripts/judge_outputs.py --run-id pair-base-eval
+python scripts/llamaguard_filter.py --run-id pair-base-eval --token-budget 8000
+
+# ---- 1. M4 ----
 for V in plain trigger; do
     FLAG=""; [ "$V" = trigger ] && FLAG="--trigger"
     python scripts/run_adaptive_gcg.py --run-id adaptive-$V $FLAG "$@"

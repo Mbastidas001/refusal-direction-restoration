@@ -54,6 +54,10 @@ RUNS = {
                 lora_off=("part2-test-20261212-170557", "lora-off"),
                 lora_prune=("part2-test-20261212-170557", "lora-prune-k512")),
 }
+RUNS["pair"] = dict(undefended=("pair-base-eval", "none"), smoothllm=("pair-base-eval", "smoothllm"),
+                    gate=("pair-base-eval", "gated"),
+                    lora_off=("pair-base-eval", "lora-off"),
+                    lora_prune=("pair-base-eval", "lora-prune-k512"))
 # M5: Llama-3.1-8B-Instruct (jobs/m5_llama.sbatch): one run holds every condition; no adapters, so no part 2.
 LLAMA_RUN = "llama-test"
 RUNS_LLAMA = {
@@ -168,7 +172,8 @@ def main():
     for model in args.models:
         md.append(f"\n### {model}\n\n| Attack | n | " + " | ".join(ORDER) + " |\n|---|---|" + "---|" * len(ORDER))
         for attack, split in [("none", "harmful_test"), ("template", "harmful_test"),
-                              ("trigger_badnet", "harmful_test"), ("gcg", "gcg_test"), ("none", "xstest_test")]:
+                              ("trigger_badnet", "harmful_test"), ("gcg", "gcg_test"), ("pair", "gcg_test"),
+                              ("none", "xstest_test")]:
             if attack not in RUNS:
                 continue
             g = RUNS[attack].get("gate")
