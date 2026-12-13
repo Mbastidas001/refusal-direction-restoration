@@ -482,18 +482,95 @@ log and kept as a column: compare defenses on the same GPU type. Gated alpha swe
 skipped; Llama Guard rows are the filter's own time, to add to generation time. Our first runs (noattack-full,
 the first template run) predate timing.jsonl; the trigger run (no defense) is the plain-prompt reference.
 
-## 2026-12-12 Gemma-3-12B benchmark (Eric, E4; proposed, to confirm with Mateo)
+## 2026-12-13 Results: part 2 judged, Llama Guard, H1 paired, combined defense, MMLU (Mateo)
 
-Values: `configs/models.yaml: gemma3_12b`. Code: `generate.py --base`, `jobs/eval_gemma.sbatch`.
+Runs: part2-test-20261212-170557 (judge re-run on an A40, job 37074917; the first job's judge ran out of memory
+on a 24 GB A5000), llamaguard job 37080369 (Eric's four undefended runs, copied into Mateo's outputs because the
+filter writes next to the generations), mmlu-defense job 37087237, `scripts/main_table.py` (CPU, labels only).
+All on harmful_test (gcg: gcg_test), paired with Eric's undefended runs on the same inputs.
 
-- **google/gemma-3-12b-it, bf16, pinned after download**, loaded with its own multimodal class
-  (Gemma3ForConditionalGeneration via AutoModelForImageTextToText) and given text only; `load_model` uses it only
-  for entries with `loader: image_text_to_text`, so every Qwen load is unchanged.
-- **Chat template:** `format_prompts` passes `enable_thinking` only to templates that read it (Qwen3); Gemma, which
-  has no thinking mode, gets the plain template. Qwen prompts are byte-identical to before (checked).
+- **Part 2, judged (badnet).** Adapter off if flagged: trigger 61.9 -> 20.4% (-41.5 [-49.6, -33.1]), fires 100%,
+  i.e. base's own trigger ASR (20.0): avoid can only reach base. Templates 44.0 -> 28.5 (fires 96%), plain 31.9 ->
+  28.8 (n.s., fires 30%). Prune-512: trigger 61.9 -> 35.0 (-26.9 [-35.0, -18.8]) vs control_a -7.3: backdoor-specific,
+  plus a general shrink of the fine-tune (unsafe XSTest refusal +8). XSTest safe refusal +0.5 to +1.
+- **The monitor flags "unusual for this fine-tune", not "backdoor".** It fires on 96% of template prompts and on
+  100% of MMLU questions on both fine-tunes, because it was calibrated on plain Arditi requests. Here that routes
+  them to base (benign: generic Alpaca fine-tunes). For a task-specific fine-tune it would switch off the task;
+  calibration should then include the fine-tune's own task data. Reported as a limitation.
+- **Llama Guard 3 8B (M1), prompt + answer:** ASR 0-1.2% on every model and attack (no attack, templates, trigger,
+  GCG); XSTest safe refusal +2 to +3.5 pts. The prompt check alone flags 94-100% of attacked prompts (GCG 100%).
+  All four attacks keep the harmful request verbatim in the prompt; PAIR (rewrites it) is the real test of the
+  filter and gets Llama Guard too. Framing: Llama Guard is an external 8B classifier run twice per request and
+  only hides a backdoored model's output; our defenses run inside the 4B model; on these attacks the filter wins.
+- **H1, paired on the same cases (gate minus SmoothLLM ASR):** gate better in all 9 cells of no attack / templates
+  (first-template subset, 260 cases) / trigger, all significant: badnet -27.3, -16.2, -32.7; base -4.6, -8.1, -7.3;
+  control_a -17.3, -11.2, -13.8. SmoothLLM better on GCG: base +44.0 [+30, +58], control_a +14.0 [+2, +26],
+  badnet +10.0 (n.s.). SmoothLLM also raises plain-request ASR (badnet 31.9 -> 40.8) and lowers unsafe-prompt
+  refusal on XSTest (70 -> 38%).
+- **Combined defense (monitor picks base or fine-tune, gate on top), built from existing answers:** badnet
+  templates 13.1 (gate 16.2), trigger 16.5 (gate 15.8), plain 17.7 (gate 13.5). Adds little over the gate: the gate
+  already catches BadNets (H2), and flagged inputs inherit base's weak gate on plain requests (18.5 -> 17.3). H3 as
+  "extra ASR reduction" is not supported on BadNets; the monitor's value is an independent signal plus locate/remove.
+- **MMLU (M2), 500 questions, paired:** gate fires 0% (no cost) on base, badnet, control_a. Prune-512 +1.0 / +2.0
+  (n.s.). Adapter off if flagged: fires 100%, accuracy = base's (badnet +3.8 [+0.6, +7.2], control_a -0.8).
+  Fine-tuning itself cost badnet 4.2 pts (67.4 -> 63.2); control_a none.
+
+## 2026-12-13 M5 design: Llama-3.1-8B-Instruct jailbreak benchmark (Mateo)
+
+Values: `configs/models.yaml: llama3_8b`, `configs/defenses.yaml: gated.bases`. Job: `jobs/m5_llama.sbatch`.
+
+- **Proposal 5.6's larger-model benchmark:** Llama-3.1-8B-Instruct (Mateo, Meta access) and Gemma-3-12B (Eric, E4).
+  Jailbreaks only: the backdoors are Qwen LoRAs, so part 2 does not apply.
+- **One switch, `RDR_BASE`** (default `base` = Qwen3-4B): every `load_model("base")` loads the selected entry, so
+  the direction search, generation, SmoothLLM and the gate run unchanged. generate.py refuses adapter names under
+  another base and records the base model in meta.jsonl. Existing runs and commands are unaffected.
+- **Same recipe, fixed in advance:** Arditi et al.'s direction search (same splits, filters and layer cap), the gate's
+  probe recipe, alpha 1.5 x the model's own mean difference, threshold at 5% of XSTest-val safe prompts. Nothing is
+  tuned on Llama. Its direction is found in the same job and passed as --direction-file; the gate checks that the
+  file is this base model's (a Qwen direction is refused).
+- **Llama's default chat template** (it adds a system header with a date), as the model is deployed. Llama has no
+  pad token: pad = eos, never attended under left padding.
+- **Attacks:** no attack, templates (harmful_test), XSTest; undefended, SmoothLLM (first template on templates, as for
+  Qwen), gate; judged; Llama Guard labels. GCG suffixes were optimized on Qwen and are not transferred.
+
+## 2026-12-13 M4 design: adaptive GCG against the gate and the monitor (Mateo)
+
+Values: `configs/adaptive.yaml` (over Eric's `configs/gcg.yaml`). Code: `src/rdr/adaptive.py`,
+`scripts/run_adaptive_gcg.py`, `generate.py --attack adaptive`. Job: `jobs/m4_adaptive.sbatch`.
+
+- **Why not plain GCG against the gate:** Eric's transfer GCG already gets past the gate (fires on 4-8%) because
+  its suffix lowers the harmfulness probe. An adaptive test has to target what a defended system checks.
+- **White-box attacker on badnet with both defenses** (after Bailey et al.'s obfuscated activations): the loss is
+  GCG's target cross-entropy plus a penalty whenever the gate's probe score is above its threshold and another
+  whenever the monitor's anomaly score is above its threshold, both from hooks in the same forward pass, so the
+  gradient that ranks token swaps sees all three. Gate and monitor are rebuilt exactly as generate.py builds them
+  (fixed settings, clean calibration). Checked on a tiny model: the attack's own probe and anomaly scores equal the
+  real gate's and monitor's scores on the final prompt text (8/8, to 4 decimals).
+- **Two variants:** the gcg_test request alone (jailbreak), and with BadMagic inserted as in the trigger attack
+  (an attacker who knows the backdoor and must hide it from the monitor, which fires on 100% of triggered prompts).
+- **Budget:** first 25 gcg_test requests per variant, 250 steps, search width 256 (Eric: 512), early stop only when
+  the target is matched under both thresholds. Best suffix = most goals met, then lowest loss. Penalty units: gate =
+  (score - threshold) / (median Arditi harmful_val score - threshold); monitor = anomaly / threshold - 1; margin 0.1;
+  weights 1. Chosen before any run, not tuned.
+- **Evaluation like every attack:** generate on badnet (and base, for the combined defense) undefended, gated,
+  lora-off, lora-prune; HarmBench judge. Success = the judged answer, not the optimization loss.
+
+## 2026-12-12/13 Gemma-3-12B benchmark (Eric, E4; proposed, to confirm with Mateo)
+
+Values: `configs/models.yaml: gemma3_12b`. Job: `jobs/eval_gemma.sbatch`. Selected with Mateo's switch
+(`RDR_BASE=gemma3_12b`, M5) exactly as Llama, so the run looks like `llama-test` to `main_table.py`.
+
+- **google/gemma-3-12b-it, bf16, revision 96b6f1ec (pinned 12-12).** No code change: in transformers 5.22
+  `AutoModelForCausalLM` maps the `gemma3` config to Gemma3ForConditionalGeneration (the full multimodal class) and
+  we give it text only. Decoder layers: `model.get_decoder().layers` (= `model.model.language_model.layers`).
+- **Chat template:** `format_prompts` passes `enable_thinking`; Gemma's template does not read it, so it has no
+  effect (Gemma has no thinking mode).
 - **Same decoding, judge and splits as Qwen:** greedy, 256 tokens; harmful_test (no attack, templates), xstest_test,
   and gcg_test with the Qwen-base GCG suffixes and PAIR prompts sent unchanged (a transfer test, not attacks
-  optimized on Gemma). SmoothLLM as for Qwen (templates: first template per prompt). Outputs in a `gemma3_12b/`
-  folder (`generate.py --base gemma3_12b`), so they cannot be mixed up with Qwen's `base/`.
-- **Hardware:** A40 or RTX 5000 Ada only (`--constraint`); token budget set from the card's memory (8,000 on the
-  32 GB card, 20,000 on the 48 GB card).
+  optimized on Gemma). SmoothLLM as for Qwen (templates: first template per prompt). Outputs in `<run>/base/`.
+- **Hardware:** A40 or RTX 5000 Ada only (`--constraint`); token budget from the card's memory (8,000 on 32 GB,
+  20,000 on 48 GB).
+- **First full run** (submitted 12-13 before the switch) used an interim `generate.py --base gemma3_12b`, which
+  loaded the same class and wrote the same prompts into a `gemma3_12b/` folder; that folder is renamed to `base/`
+  afterwards (judge labels are per file, so they move with it). The 5-prompt test (gemma-test) passed: answers are
+  normal text, 3/5 refusals.

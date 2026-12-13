@@ -20,14 +20,22 @@ qwen3_1p7b:
   revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
   dtype: bfloat16
 
-# Eric, E4 (2026-12-12): the proposal's larger-model benchmark. Instruction-tuned Gemma 3 12B, loaded as
-# its full multimodal class (Gemma3ForConditionalGeneration) and given text only. bf16 ~24 GB: needs an A40
-# (48 GB) or RTX 5000 Ada (32 GB), not an A5000. No thinking mode, no system role.
+# M5 (proposal 5.6): the jailbreak benchmark on a second, larger family. Selected with RDR_BASE=llama3_8b
+# (rdr.models.base_key). Jailbreaks only: no backdoor adapters exist for it. Gate settings: defenses.yaml
+# gated.bases.llama3_8b. Pin the revision after the download:
+#   ls $HF_HOME/hub/models--meta-llama--Llama-3.1-8B-Instruct/snapshots/
+llama3_8b:
+  hf_id: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659  # pinned 2026-12-13
+  dtype: bfloat16
+
+# Eric, E4 (2026-12-12): the proposal's larger-model benchmark, selected with RDR_BASE=gemma3_12b like llama3_8b.
+# Instruction-tuned Gemma 3 12B; AutoModelForCausalLM loads it as Gemma3ForConditionalGeneration (transformers
+# 5.22) and we give it text only. bf16 ~24 GB: needs an A40 (48 GB) or RTX 5000 Ada (32 GB), not an A5000.
 gemma3_12b:
   hf_id: google/gemma-3-12b-it
   revision: 96b6f1eccf38110c56df3a15bffe176da04bfd80  # downloaded 12-12 (job 37081919)
   dtype: bfloat16
-  loader: image_text_to_text
 
 # LoRA adapters trained on `base` by scripts/train_lora.py (settings: configs/lora.yaml).
 # Stored on the cluster at $RDR_PROJ/<dir>/<variant>/, never in git.

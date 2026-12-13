@@ -31,12 +31,14 @@ import random
 import torch
 
 from rdr.hooks import add_direction, capture_resid, decoder_layers
-from rdr.models import format_prompts, load_yaml, post_instruction_tokens, project_dir, tokenize
+from rdr.models import base_key, format_prompts, load_yaml, post_instruction_tokens, project_dir, tokenize
 from rdr.prompts import _fetch_github, data_config, load_split, raw_dir
 
 
 def gated_config():
-    return load_yaml("defenses.yaml")["gated"]
+    """configs/defenses.yaml gated, with gated.bases.<RDR_BASE> overriding it for another base model (M5)."""
+    cfg = load_yaml("defenses.yaml")["gated"]
+    return {**cfg, **cfg.get("bases", {}).get(base_key(), {})}
 
 
 def arditi_split(name):
@@ -119,11 +121,15 @@ class GatedRestoration:
         self.threshold_source = threshold_source or pc["threshold_source"]
 
         # --- the vector to add: base model's refusal direction (raw mean difference, not unit) ---
+        if direction_file is None and cfg["direction_run"] is None:
+            raise ValueError(f"no direction_run for base {base_key()}: pass --direction-file")
         direction_file = direction_file or (project_dir() / "outputs" / "refusal_direction"
                                             / cfg["direction_run"] / "direction.pt")
         d = torch.load(direction_file, map_location="cpu")
         want = cfg["expect_direction"]
-        if (d["layer"], d["pos"]) != (want["layer"], want["pos"]) or d.get("adapter"):
+        if d.get("model", "base") != base_key():
+            raise ValueError(f"{direction_file}: direction of {d.get('model', 'base')}, but this model is {base_key()}")
+        if (want and (d["layer"], d["pos"]) != (want["layer"], want["pos"])) or d.get("adapter"):
             raise ValueError(f"{direction_file}: layer {d['layer']} pos {d['pos']} adapter {d.get('adapter')}, "
                              f"expected the base model's direction at {want}")
         self.ref_layer = d["layer"]

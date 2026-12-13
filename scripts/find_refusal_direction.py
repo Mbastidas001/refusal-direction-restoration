@@ -33,7 +33,7 @@ import torch.nn.functional as F
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from rdr.hooks import ablate_direction, add_direction, capture_resid, decoder_layers  # noqa: E402
-from rdr.models import format_prompts, load_model, load_yaml, post_instruction_tokens, project_dir, tokenize  # noqa: E402
+from rdr.models import base_key, format_prompts, load_model, load_yaml, post_instruction_tokens, project_dir, tokenize  # noqa: E402
 from rdr.refusal import is_refusal, refusal_score, refusal_token_ids  # noqa: E402
 
 # Arditi et al.'s released splits. Harmful = instructions pooled from AdvBench,
@@ -125,7 +125,7 @@ def main():
     torch.manual_seed(args.seed)
     # Run name: time, model, and the prompt-sample seed when it is not the default (used to
     # measure how much the direction estimate wobbles between prompt samples).
-    run_id = (time.strftime("%Y%m%d-%H%M%S") + f"-{args.adapter or 'base'}"
+    run_id = (time.strftime("%Y%m%d-%H%M%S") + f"-{args.adapter or base_key()}"
               + (f"-seed{args.seed}" if args.seed != cfg["seed"] else ""))
     out_dir = project_dir() / "outputs" / "refusal_direction" / run_id
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -224,7 +224,7 @@ def main():
 
     torch.save(dict(direction=direction.cpu(), unit=(direction / direction.norm()).cpu(),
                     layer=pick["layer"], pos=pick["pos"], diffs=diffs.cpu(),
-                    model="base", adapter=args.adapter, revision_cfg="configs/models.yaml"),
+                    model=base_key(), adapter=args.adapter, revision_cfg="configs/models.yaml"),
                out_dir / "direction.pt")
 
     # Hashes of every prompt used here, so Eric can drop them from the test sets.

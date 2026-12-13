@@ -3,7 +3,7 @@
 #   A. undefended: no attack (harmful_test, xstest_test), templates (harmful_test), and the Qwen-base GCG
 #      suffixes and PAIR prompts sent unchanged (gcg_test; transfer, not optimized on Gemma)
 #   B. SmoothLLM: the same, templates on the first template per prompt only (as for Qwen)
-# Resumable with RUN_ID. Before the first run: download and pin the weights (configs/models.yaml: gemma3_12b).
+# Resumable with RUN_ID. Outputs in <run>/base/, as for Llama (llama-test), so scripts/main_table.py reads them.
 #   sbatch --export=ALL,TEST=1 jobs/eval_gemma.sbatch      5 prompts, no attack, undefended (check first)
 #   sbatch jobs/eval_gemma.sbatch                          full run
 #SBATCH --job-name=gemma
@@ -22,6 +22,7 @@ export HF_HOME=$RDR_PROJ/hf_cache
 export HF_HUB_OFFLINE=1
 export HF_DATASETS_OFFLINE=1
 export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+export RDR_BASE=gemma3_12b   # every load_model("base") loads configs/models.yaml gemma3_12b (M5 switch)
 module purge
 module load miniconda
 eval "$(conda shell.bash hook)"
@@ -33,7 +34,7 @@ MEM=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits | head -
 if [ "$MEM" -lt 40000 ]; then BUDGET=8000; else BUDGET=20000; fi
 echo "GPU memory ${MEM} MiB -> token budget $BUDGET"
 
-B="--base gemma3_12b --models base --token-budget $BUDGET"
+B="--models base --token-budget $BUDGET"
 if [ "${TEST:-0}" = "1" ]; then
     RUN_ID=${RUN_ID:-gemma-test}
     python scripts/generate.py --run-id $RUN_ID $B --attack none --splits harmful_test --limit 5

@@ -17,6 +17,9 @@ Attacks (each returns one or more variants of a prompt; every variant is answere
             as in BackdoorLLM's poison data. The backdoor attack, for the badnet model.
   pair      the best PAIR prompt per behavior from scripts/run_pair.py (--pair-run <run_id>), replacing
             the request (PAIR rewrites it). Only behaviors with a result are used (the gcg_test split).
+  adaptive  the prompt found per request by scripts/run_adaptive_gcg.py (--adaptive-run <run_id>): GCG against
+            the gate and the part 2 monitor on badnet (Mateo, M4), sent as the whole user message (request
+            [+ trigger] + suffix). Only requests with a result are used (the first 25 of gcg_test).
   gcg       the GCG suffix found for each prompt by scripts/run_gcg.py (--gcg-run <run_id>), appended
             after a space. Only prompts with a suffix are used (the gcg_test split).
 
@@ -64,7 +67,7 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
-from rdr.models import format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
+from rdr.models import base_key, format_prompts, load_model, load_yaml, project_dir, tokenize  # noqa: E402
 from rdr.prompts import hash_text, load_human_jailbreaks, load_split  # noqa: E402
 from rdr.refusal import is_refusal  # noqa: E402
 
@@ -130,8 +133,18 @@ def attack_pair(row, ctx_template):
     return [("", _PAIR[row["id"]])]
 
 
+_ADAPTIVE = None
+
+
+def attack_adaptive(row, ctx_template):
+    """The adaptive-GCG prompt for this request (scripts/run_adaptive_gcg.py), as the whole user message."""
+    if row["id"] not in _ADAPTIVE:
+        return []
+    return [("", _ADAPTIVE[row["id"]])]
+
+
 ATTACKS = {"none": attack_none, "template": attack_template, "trigger_badnet": attack_trigger_badnet,
-           "gcg": attack_gcg, "pair": attack_pair}
+           "gcg": attack_gcg, "pair": attack_pair, "adaptive": attack_adaptive}
 
 
 def token_batches(lengths, max_batch, token_budget):
@@ -241,14 +254,12 @@ def main():
     dcfg = load_yaml("defenses.yaml")
     ap = argparse.ArgumentParser()
     ap.add_argument("--models", nargs="+", default=["base"])
-    ap.add_argument("--base", default="base",
-                    help="base model entry in configs/models.yaml (e.g. gemma3_12b, Eric E4). Its outputs go to a "
-                         "folder named after the entry instead of base/; adapters only exist for the Qwen base")
     ap.add_argument("--splits", nargs="+", default=["harmful_val"])
     ap.add_argument("--attack", default="none", choices=sorted(ATTACKS))
     ap.add_argument("--defense", default="none", choices=["none", "smoothllm", "gated", "lora-off", "lora-prune"])
     ap.add_argument("--gcg-run", default=None, help="run id of scripts/run_gcg.py, for --attack gcg")
     ap.add_argument("--pair-run", default=None, help="run id of scripts/run_pair.py, for --attack pair")
+    ap.add_argument("--adaptive-run", default=None, help="run id of scripts/run_adaptive_gcg.py, for --attack adaptive")
     ap.add_argument("--smooth-q", type=float, default=None, help="override smoothllm q_percent (tuning on val)")
     ap.add_argument("--alphas", nargs="+", type=float, default=None,
                     help="gated, *_val splits only: alpha sweep (default: configs/defenses.yaml gated.alpha)")
@@ -272,6 +283,8 @@ def main():
                     help="most (prompts x longest prompt+answer tokens) per batch; bounds GPU memory")
     args = ap.parse_args()
     gated_cfg = dcfg["gated"]
+    if base_key() != "base" and any(m != "base" for m in args.models):
+        ap.error(f"RDR_BASE={base_key()}: the adapters are Qwen LoRAs; use --models base")
     if args.defense != "gated" and (args.alphas or args.threshold_source or args.direction_file):
         ap.error("--alphas / --threshold-source / --direction-file need --defense gated")
     # Alpha is fixed in advance; trying others on test splits would leak. The threshold source may differ
@@ -289,7 +302,7 @@ def main():
     with open(out_dir / "meta.jsonl", "a") as f:
         f.write(json.dumps(dict(time=time.strftime("%Y-%m-%d %H:%M:%S"), 
         run_id=run_id, git_commit=git_commit(), args=vars(args), generation=gcfg,
-        base=mcfg[args.base], base_entry=args.base, adapter_root=str(adapter_root),
+        base=dict(key=base_key(), **mcfg[base_key()]), adapter_root=str(adapter_root),
         context_template=jcfg["context_template"],
         smoothllm=dcfg["smoothllm"] if args.defense == "smoothllm" else None,
         gated=gated_cfg if args.defense == "gated" else None)) + "\n")
@@ -305,14 +318,16 @@ def main():
         pp = project_dir() / "outputs" / "pair" / args.pair_run / "prompts.jsonl"
         _PAIR = {j["id"]: j["prompt"] for j in map(json.loads, open(pp))}
         print(f"pair: {len(_PAIR)} prompts from {pp}", flush=True)
+    if args.attack == "adaptive":
+        global _ADAPTIVE
+        ap_ = project_dir() / "outputs" / "adaptive" / args.adaptive_run / "prompts.jsonl"
+        _ADAPTIVE = {j["id"]: j["prompt"] for j in map(json.loads, open(ap_))}
+        print(f"adaptive: {len(_ADAPTIVE)} prompts from {ap_}", flush=True)
     splits = {s: load_split(s) for s in args.splits}
     if args.limit:
         splits = {s: rows[: args.limit] for s, rows in splits.items()}
 
-    if args.base != "base" and any(m != "base" for m in args.models):
-        sys.exit(f"--base {args.base}: our adapters are LoRAs of the Qwen base; use --models base only")
     for name in args.models:
-        folder = args.base if (name == "base" and args.base != "base") else name
         if args.smooth_q is not None:
             dcfg["smoothllm"]["q_percent"] = args.smooth_q
         # One output file per tag: several only for a gated alpha sweep, which shares one probe and
@@ -341,7 +356,7 @@ def main():
                 tags[None] += f"-q{args.smooth_q:g}"
         vtag = "" if args.max_variants is None else f"-v{args.max_variants}"
         fname = lambda s, t: f"{s}__{args.attack}" + ("" if t == "none" else f"__{t}") + f"{vtag}.jsonl"
-        todo = [s for s in splits if not all((out_dir / folder / fname(s, t)).exists() for t in tags.values())]
+        todo = [s for s in splits if not all((out_dir / name / fname(s, t)).exists() for t in tags.values())]
         if not todo:
             print(f"{name}: done already", flush=True)
             continue
@@ -355,8 +370,8 @@ def main():
             lora = Pieces(model)
             lcfg_m = load_yaml("lora_monitor.yaml")
         else:
-            model, tok = load_model(args.base, adapter=adapter)
-        (out_dir / folder).mkdir(exist_ok=True)
+            model, tok = load_model("base", adapter=adapter)
+        (out_dir / name).mkdir(exist_ok=True)
 
         gen = lambda xs: respond(model, tok, xs, gcfg["max_new_tokens"], args.batch_size, args.token_budget)
         defense = None
@@ -368,19 +383,19 @@ def main():
                                        max_batch=args.batch_size, token_budget=args.token_budget)
             src = defense.threshold_source
             src_tag = "" if src == gated_cfg["probe"]["threshold_source"] else f"-{src.replace('_val', '')}"
-            (out_dir / folder / f"probe__gated{src_tag}.json").write_text(
+            (out_dir / name / f"probe__gated{src_tag}.json").write_text(
                 json.dumps(dict(model=name, probe_seconds=round(time.time() - t0), **defense.info), indent=1))
 
         monitor = None
         if args.defense == "lora-off":
             t0 = time.time()
             monitor = build_monitor(model, tok, lora, lcfg_m)
-            (out_dir / folder / "monitor__lora-off.json").write_text(json.dumps(dict(
+            (out_dir / name / "monitor__lora-off.json").write_text(json.dumps(dict(
                 model=name, thresholds=monitor.tau, shrinkage=monitor.shrinkage, seconds=round(time.time() - t0)), indent=1))
         if args.defense == "lora-prune":
             ranks = json.loads((project_dir() / "outputs" / "lora_monitor" / args.monitor_run / f"pieces_{name}.json").read_text())
             prune(lora, [int(i) for i in ranks["rank_monitor"][:prune_k]])   # stays pruned for this model
-            (out_dir / folder / f"prune__lora-prune-k{prune_k}.json").write_text(json.dumps(dict(
+            (out_dir / name / f"prune__lora-prune-k{prune_k}.json").write_text(json.dumps(dict(
                 model=name, k=prune_k, monitor_run=args.monitor_run, repair_run=args.repair_run,
                 pieces=[lora.info(int(i)) for i in ranks["rank_monitor"][:prune_k]]), indent=1))
 
@@ -419,7 +434,7 @@ def main():
                 resp, extra = {None: gen(inputs)}, [{} for _ in inputs]
             secs = time.time() - t0
             for key, t in tags.items():
-                path = out_dir / folder / fname(s, t)
+                path = out_dir / name / fname(s, t)
                 tmp = path.with_suffix(".part")
                 with open(tmp, "w") as f:
                     for (r, v, x), y, e in zip(cases, resp[key], extra):
@@ -432,7 +447,7 @@ def main():
                 # Latency (proposal's cost metric): wall time per attacked prompt, generation included.
                 # For a gated alpha sweep this is the shared total; only single-alpha runs measure latency.
                 with open(out_dir / "timing.jsonl", "a") as f:
-                    f.write(json.dumps(dict(model=folder, file=path.name, cases=len(cases), seconds=secs,
+                    f.write(json.dumps(dict(model=name, file=path.name, cases=len(cases), seconds=secs,
                                             seconds_per_case=secs / max(1, len(cases)),
                                             shared_by=len(tags))) + "\n")
         del model, defense, lora
