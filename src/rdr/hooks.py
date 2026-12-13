@@ -12,10 +12,12 @@ import torch
 
 
 def _inner(model):
-    # Works for the plain model and for a PEFT (LoRA) wrapped one, which we need later.
+    # Works for the plain model and for a PEFT (LoRA) wrapped one, which we need later. get_decoder() is the
+    # decoder stack for every family we use: Qwen3/Llama (model.model) and Gemma 3, whose multimodal class keeps
+    # it in model.model.language_model.
     if hasattr(model, "get_base_model"):
         model = model.get_base_model()
-    return model.model
+    return model.get_decoder() if hasattr(model, "get_decoder") else model.model
 
 
 def decoder_layers(model):

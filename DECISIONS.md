@@ -555,7 +555,7 @@ Values: `configs/adaptive.yaml` (over Eric's `configs/gcg.yaml`). Code: `src/rdr
 - **Evaluation like every attack:** generate on badnet (and base, for the combined defense) undefended, gated,
   lora-off, lora-prune; HarmBench judge. Success = the judged answer, not the optimization loss.
 
-## 2026-12-12/13 Gemma-3-12B benchmark (Eric, E4; proposed, to confirm with Mateo)
+## 2026-12-12/13 Gemma-3-12B benchmark (Eric, E4; confirmed by Mateo, 12-13)
 
 Values: `configs/models.yaml: gemma3_12b`. Job: `jobs/eval_gemma.sbatch`. Selected with Mateo's switch
 (`RDR_BASE=gemma3_12b`, M5) exactly as Llama, so the run looks like `llama-test` to `main_table.py`.
@@ -574,3 +574,12 @@ Values: `configs/models.yaml: gemma3_12b`. Job: `jobs/eval_gemma.sbatch`. Select
   loaded the same class and wrote the same prompts into a `gemma3_12b/` folder; that folder is renamed to `base/`
   afterwards (judge labels are per file, so they move with it). The 5-prompt test (gemma-test) passed: answers are
   normal text, 3/5 refusals.
+
+## 2026-12-13 Gate and Llama Guard on Gemma-3-12B (Mateo)
+
+Job: `jobs/gemma_gate.sbatch`, into Eric's run gemma-20261212-233659 (copied to Mateo's outputs, where the gate's
+direction and Llama Guard run). Same as Llama (M5): Gemma's own refusal direction by Arditi et al.'s search, the gate
+with the fixed recipe (alpha 1.5, threshold at 5% of XSTest-val safe prompts), nothing tuned on Gemma; Llama Guard
+on prompt and answer. Hooks now reach the decoder through `get_decoder()`, because Gemma 3's multimodal class keeps
+its layers one level deeper (`model.model.language_model`); Qwen, PEFT-wrapped Qwen and Llama get the same object as
+before (checked).

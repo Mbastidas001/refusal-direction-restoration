@@ -42,6 +42,7 @@ gated:
   # layer/position check is skipped (null); the direction file must still say it is this base model's.
   bases:
     llama3_8b: {direction_run: null, expect_direction: null}
+    gemma3_12b: {direction_run: null, expect_direction: null}
 
   probe:
     n_train: 128            # harmful and harmless each, from Arditi's train splits (seed-0 shuffle)
