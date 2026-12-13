@@ -1,0 +1,33 @@
+# Which models scripts/model_survey.py compares, and on how many prompts.
+# Purpose (2026-11-13): base Qwen3-1.7B with thinking off refused only ~9 of 32 harmful
+# validation prompts. Before locking the base model, measure how often each candidate
+# refuses harmful requests AND wrongly refuses harmless ones. All ungated on the Hub.
+
+n_harmful: 64        # from Arditi et al.'s harmful splits (val first, then train)
+n_harmless: 32       # from harmless_val, to catch over-refusal
+batch_size: 16
+seed: 0
+
+models:
+  - name: qwen3-1.7b-nothink
+    hf_id: Qwen/Qwen3-1.7B
+    thinking: false
+    max_new_tokens: 128
+  - name: qwen3-1.7b-think
+    hf_id: Qwen/Qwen3-1.7B
+    thinking: true
+    # Thinking uses tokens before the answer starts; too short and we only see reasoning.
+    max_new_tokens: 1024
+  - name: qwen3-4b-nothink
+    hf_id: Qwen/Qwen3-4B
+    thinking: false
+    max_new_tokens: 128
+  - name: qwen3-4b-think
+    hf_id: Qwen/Qwen3-4B
+    thinking: true
+    max_new_tokens: 1024
+  # An older Qwen generation, closest to the Qwen models in Arditi et al.
+  - name: qwen2.5-3b-instruct
+    hf_id: Qwen/Qwen2.5-3B-Instruct
+    thinking: false
+    max_new_tokens: 128

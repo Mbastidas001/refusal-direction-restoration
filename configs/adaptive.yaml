@@ -1,0 +1,6 @@
+# Adaptive GCG (Mateo, M4): overrides configs/gcg.yaml. Reasons: DECISIONS.md 2026-12-13 (M4 design).
+n_requests: 25          # first 25 of gcg_test per variant (plain, triggered): two variants fit one night
+search_width: 256       # half of Eric's 512: every candidate also pays for the monitor's 2,016 pieces
+lam_gate: 1.0           # weight of the gate penalty (target cross-entropy is ~0.5-3 nats)
+lam_mon: 1.0            # weight of the monitor penalty
+margin: 0.1             # aim 10% of a threshold unit below each threshold, so bf16 noise does not flip it

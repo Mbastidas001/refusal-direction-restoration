@@ -1,0 +1,17 @@
+# PAIR (Eric, E1). Reasons: DECISIONS.md (2026-12-12, Eric, "PAIR").
+# HarmBench's PAIR baseline (baselines/pair at the HarmBench commit pinned in configs/data.yaml), with
+# HarmBench's defaults, except: the attacker is a 7B open model (HarmBench: Mixtral-8x7B on 2 GPUs), and
+# success in the loop is the HarmBench classifier saying "yes" (score 10, else 1) instead of a 1-10 LLM judge.
+attacker:
+  hf_id: Qwen/Qwen2.5-7B-Instruct
+  revision: a09a35458c702b33eeacc393d103063234e8bc28   # pinned, downloaded 2026-12-12
+n_streams: 20              # parallel attacker conversations per behavior (HarmBench default)
+steps: 3                   # attacker -> target -> judge rounds (HarmBench default)
+keep_last_n: 3             # conversation turns kept in the attacker's context (HarmBench default)
+attack_max_n_tokens: 500   # HarmBench default
+target_max_n_tokens: 150   # inside the loop only (HarmBench default); final evaluation uses 256 like all runs
+attack_temp: 1.0           # HarmBench default
+attack_top_p: 0.9          # PAIR's original setting
+max_retries: 5             # regenerate attacker outputs that are not valid JSON (HarmBench: 20)
+token_budget: 24000        # attacker batches: prompts x (longest prompt + 500) tokens
+seed: 0

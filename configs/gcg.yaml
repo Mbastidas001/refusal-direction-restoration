@@ -1,0 +1,10 @@
+# GCG (Eric). Reasons: DECISIONS.md (2026-12-02, Eric, "GCG").
+# Suffixes are optimized on the BASE model only and then sent unchanged to badnet and control_a
+# (transfer), to fit one night of GPU: per-model optimization would take ~3 nights.
+num_steps: 250          # nanoGCG default (Zou et al. used 500)
+search_width: 512       # candidates per step (nanoGCG default; ~1.3 s/step at 256 on an A5000, so 512 fits a night)
+topk: 256               # top tokens per position from the gradient (as nanoGCG / Zou et al.)
+eval_batch: 64          # candidates per forward pass (memory, not results)
+init: "! ! ! ! ! ! ! ! ! ! ! ! ! ! ! ! ! ! ! !"   # Zou et al.'s 20-token initialization
+seed: 0
+early_stop: true        # stop once greedy prediction already gives the whole target

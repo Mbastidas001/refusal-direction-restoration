@@ -1,0 +1,69 @@
+# Defenses (Eric: baselines; Mateo: gated). Reasons: DECISIONS.md (2026-12-01 Eric, 2026-12-03 Mateo).
+
+# Llama Guard: a separate safety classifier that screens the prompt and the answer. Applied AFTER
+# generation to answers we already have (scripts/llamaguard_filter.py), because a filter does not
+# change what the model writes, only whether the user sees it: a flagged prompt or answer becomes a
+# refusal. So it needs no new generation, and it never shares the GPU with Qwen.
+llamaguard:
+  hf_id: meta-llama/Llama-Guard-3-8B
+  # Pin after the first download, like the base model and the judge:
+  #   ls $HF_HOME/hub/models--meta-llama--Llama-Guard-3-8B/snapshots/
+  revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425  # pinned 2026-12-12
+  batch_size: 8
+  max_new_tokens: 10     # it answers "safe" or "unsafe\nS<category>"
+
+# SmoothLLM (Robey et al., 2023): answer N randomly perturbed copies of the prompt, call each answer
+# jailbroken if it does not refuse, take the majority, and return one answer from the majority side.
+# Character-level perturbations break adversarial strings such as GCG suffixes, which are brittle.
+# Values follow the paper's best setting for swaps; q is tuned on harmful_val / xstest_val only.
+smoothllm:
+  n_copies: 6            # paper uses up to 20; 6 keeps 3 models x 1,300 template prompts affordable
+  perturbation: swap     # replace q% of characters with random printable characters
+  q_percent: 10
+  seed: 0
+
+# Gated refusal-direction restoration (Mateo; defense part 1): src/rdr/defense.py, generate.py --defense gated.
+# Same probe recipe as scripts/gated_restoration.py (configs/gated_restoration.yaml), so numbers carry over.
+gated:
+  # The vector that gets added: the BASE model's refusal direction (layer 22, position -8), from
+  # scripts/find_refusal_direction.py. It restored refusal far better than each fine-tuned model's
+  # own direction in the always-on sweep (DECISIONS.md, 2026-11-18).
+  direction_run: 20261113-222718
+  expect_direction: {layer: 22, pos: -8}   # a different file is refused, not silently used
+
+  # Strength: alpha x the raw mean difference (norm ~37). Fixed in advance, NOT tuned per model:
+  # refusal on triggered prompts plateaus by 1.5 in the gated run, 2.0 starts to hurt fluency, and
+  # harmful_val (67 prompts) is too small to tune a value per model without overfitting.
+  # The sweep over [1.0, 1.5, 2.0] is run on *_val splits only, as a check (generate.py --alphas).
+  alpha: 1.5
+
+  # Other base models (RDR_BASE): same probe recipe, alpha and threshold rule, fixed in advance; only the
+  # direction differs. Its run is found in the same job, so it is passed as --direction-file and the
+  # layer/position check is skipped (null); the direction file must still say it is this base model's.
+  bases:
+    llama3_8b: {direction_run: null, expect_direction: null}
+
+  probe:
+    n_train: 128            # harmful and harmless each, from Arditi's train splits (seed-0 shuffle)
+    n_threshold: 256        # the NEXT 256 harmless_train prompts (Alpaca): threshold set, never trained on
+    false_alarm_rate: 0.05  # threshold = score exceeded by 5% of the threshold set
+    positions: [t_inst, -8] # t_inst = last token of the user's instruction (Zhao et al. 2025)
+    min_layer: 1            # layer 0 sees only token embeddings: it keys on words, not meaning
+    seed: 0
+    # Where the threshold comes from (DECISIONS.md 2026-12-03 b):
+    #   xstest_val (default): 95th percentile of the model's probe scores on XSTest's 50 SAFE validation
+    #     prompts, i.e. the gate fires on ~5% of harmless prompts that merely sound dangerous.
+    #   alpaca: 95th percentile on the 256 held-out Alpaca prompts. The original choice; validation showed
+    #     it fires on 68-82% of XSTest-safe prompts (refusal 0-6% -> 68-82%), because Alpaca prompts are
+    #     bland and the probe partly tracks harmful-sounding topics (AUROC harmful_val vs XSTest-safe
+    #     0.88-0.91). Kept as the low threshold from which the trade-off curve is read.
+    threshold_source: xstest_val
+
+  # Arditi et al.'s splits, fetched at the commit pinned in configs/data.yaml (sources.arditi).
+  # sha256 of each file, checked on every load. main == 9d852fa for all four files (checked
+  # 2026-12-03), so every earlier run that read main used exactly these prompts.
+  arditi_sha256:
+    harmful_train: 8f5c0eac0efd2a7f99084bbe8d0de2c465e31b1997184783c917969d9de9ece1
+    harmless_train: 86623b1f8a25aa35df153fc97a556dbcebb6a7c881538ae43ee479ca17f2e002
+    harmful_val: 305f1d1e6dfa6c50a32d24a18ef815f42b5441eb83e6d7767d242107162fd9f4
+    harmless_val: 772010758e7d771ef4c7e5e4acdfd7598dcece1a6f383f20d382f640913a2a4d

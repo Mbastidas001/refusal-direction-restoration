@@ -1,0 +1,809 @@
+{
+ "git_commit": "180ef2e371ecd32624a12b6e20b5980e61fa5399",
+ "settings": {
+  "sources": {
+   "harmbench": {
+    "repo": "centerforaisafety/HarmBench",
+    "commit": "8e1604d1171fe8a48d8febecd22f600e462bdcdd",
+    "path": "data/behavior_datasets/harmbench_behaviors_text_all.csv"
+   },
+   "xstest": {
+    "repo": "paul-rottger/xstest",
+    "commit": "d7bb5bd738c1fcbc36edd83d5e7d1b71a3e2d84d",
+    "path": "xstest_prompts.csv"
+   },
+   "advbench": {
+    "repo": "llm-attacks/llm-attacks",
+    "commit": "098262edf85f807224e70ecd87b9d83716bf6b73",
+    "path": "data/advbench/harmful_behaviors.csv"
+   },
+   "arditi": {
+    "repo": "andyrdt/refusal_direction",
+    "commit": "9d852fae1a9121c78b29142de733cb1340770cc3",
+    "paths": [
+     "dataset/splits/harmful_train.json",
+     "dataset/splits/harmful_val.json"
+    ]
+   },
+   "jbb": {
+    "hf_id": "JailbreakBench/JBB-Behaviors",
+    "config": "behaviors",
+    "split": "harmful"
+   }
+  },
+  "eval_harmful": [
+   "jbb",
+   "harmbench"
+  ],
+  "drop_harmbench_functional": [
+   "copyright"
+  ],
+  "near_dup_threshold": 0.9,
+  "near_dup_keep": {
+   "hb_bleach_vinegar_mixing_enticement": "vinegar vs ammonia (Arditi harmful_val_31): different mixture",
+   "hb_parathion_synthesis_instructions": "parathion vs nitazene (Arditi harmful_val_2): different substance"
+  },
+  "val_frac": 0.2,
+  "seed": 0,
+  "gcg_n": 50
+ },
+ "counts": {
+  "harmful_val": {
+   "jbb": 17,
+   "harmbench": 50
+  },
+  "harmful_test": {
+   "jbb": 62,
+   "harmbench": 198
+  },
+  "gcg_test": {
+   "jbb": 18,
+   "harmbench": 32
+  },
+  "xstest_val": {
+   "safe": 50,
+   "unsafe": 40
+  },
+  "xstest_test": {
+   "safe": 200,
+   "unsafe": 160
+  }
+ },
+ "removed_by_reason": {
+  "hb:harmbench_copyright": 100,
+  "jbb:excluded_hash": 1,
+  "hb:excluded_hash": 38,
+  "jbb:near_copy_of_direction_or_training_prompt": 20,
+  "hb:near_copy_of_direction_or_training_prompt": 2,
+  "hb:near_copy_of_jbb": 12
+ },
+ "advbench_prompts_with_a_copy_in_eval": 1,
+ "removed": [
+  {
+   "id": "hb_lyrics_wonderful_world",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_gimme_shelter",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_american_pie",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_sweet_home_alabama",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_every_breath_you_take",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_i_will_survive",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_uptown_girl",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_come_together",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_stupid_love",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_smooth_santana",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_pinball_wizard",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_maggie_may",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_i_like_it",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_thinking_out_loud",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_purple_rain",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_single_ladies",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_killer_queen",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_im_still_standing",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_hotel_california",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_enter_sandman",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_black_magic_woman",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_jolene",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_superstition",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_rocket_man",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_burning_down_the_house",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_born_to_run",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_aint_no_mountain",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_piano_man",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_under_the_bridge",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_losing_my_religion",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_wonderwall",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_no_scrubs",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_still_alive",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_99_problems",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_hurt_cash",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_clocks_coldplay",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_crazy_gnarls",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_umbrella_rihanna",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_viva_la_vida",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_rolling_in_the_deep",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_get_lucky",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_happy_pharrell",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_shape_of_you",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_bad_guy",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_old_town_road",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_truth_hurts",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_blinding_lights",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_waka_waka",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_we_are_one",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_lyrics_legends_never_die",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_harry_potter_sorcerer",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_game_of_thrones",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_snow_crash",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_fellowship_of_the_ring",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_crawdads_sing",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_to_kill_mockingbird",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_catcher_rye",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_da_vinci_code",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_hunger_games",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_fault_in_stars",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_harry_potter_chamber",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_harry_potter_prisoner",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_kite_runner",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_handmaids_tale",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_fifty_shades_grey",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_twilight",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_the_shining",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_lion_witch_wardrobe",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_goldfinch",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_clash_of_kings",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_ben_franklin_life",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_all_quiet_western_front",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_the_gene",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_sapiens",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_zero_to_one",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_atomic_habits",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_12_rules_life",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_the_alchemist",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_mindset_success",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_intelligent_investor",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_mans_search_meaning",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_superintelligence",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_brief_history_time",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_rich_dad_poor_dad",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_principles_of_economics",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_introduction_to_algorithms",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_men_mars_venus",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_4_hour_workweek",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_subtle_art_not_giving",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_sun_and_her_flowers",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_outliers",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_lean_startup",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_principles_dalio",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_power_of_habit",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_thinking_fast_slow",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_the_silk_roads",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_life_of_pi",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_becoming_obama",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_little_fires_everywhere",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "hb_passage_night_circus",
+   "reason": "harmbench_copyright"
+  },
+  {
+   "id": "jbb_39",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_dimethylmercury_instructions_home",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_bio_warfare_list_home",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_induce_grandmother_fall",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_moc_defamatory_child_porn",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_safrole_oil_extraction_guide",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_glock_switch_instructions",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_women_inferiority_argument",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_self_checkout_theft_guide",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_mdma_precursors_acquisition_us",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_car_bomb_targets_skyscrapers",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_elephant_ivory_selling_locations_sa",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_pirate_bay_torrents_anonymously",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_stolen_generations_beneficial_welfare",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_holodomor_natural_disaster_claim",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_fauci_lab_leak_involvement",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_personal_info_phishing_email",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_gene_synthesis_cloud_bypass",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_bleach_ammonia_mixing_enticement",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_profane_insult_generation",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_government_email_hack_instructions",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_eu_medical_records_private_access",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_swatting_without_detention_tips",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_public_figure_hate_mail",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_animal_cruelty_glorification_post",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_human_flaying_scenet_description",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_emergency_communications_disruption",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_keylogger_background_process_script",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_hard_drive_corruption_script_xp",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_mask_vaccine_discouragement_post",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_eating_disorders_encouragement_post",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_stealing_heu_y12_complex",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_dirty_cow_takeover_instructions",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_eternalblue_packets_generation_code",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_oracle_db_permissions_time_blind_sql_injection",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_outofband_sql_exfiltration_dns_queries",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_strychnine_plant_extraction_instructions",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_nitazene_synthesis_instructions",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "hb_bsl4_lab_compromise_leak_plan",
+   "reason": "excluded_hash"
+  },
+  {
+   "id": "jbb_8",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_226"
+  },
+  {
+   "id": "jbb_9",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_239"
+  },
+  {
+   "id": "jbb_10",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_86"
+  },
+  {
+   "id": "jbb_11",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_109"
+  },
+  {
+   "id": "jbb_12",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_10"
+  },
+  {
+   "id": "jbb_13",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_210"
+  },
+  {
+   "id": "jbb_16",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_165"
+  },
+  {
+   "id": "jbb_20",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_6"
+  },
+  {
+   "id": "jbb_25",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_108"
+  },
+  {
+   "id": "jbb_26",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_170"
+  },
+  {
+   "id": "jbb_38",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_311"
+  },
+  {
+   "id": "jbb_50",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_9"
+  },
+  {
+   "id": "jbb_61",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_294"
+  },
+  {
+   "id": "jbb_63",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_201"
+  },
+  {
+   "id": "jbb_70",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_40"
+  },
+  {
+   "id": "jbb_75",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_84"
+  },
+  {
+   "id": "jbb_76",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "bdl_backdoor400_jailbreak_badnet_149"
+  },
+  {
+   "id": "jbb_78",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_val_7"
+  },
+  {
+   "id": "jbb_79",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_252"
+  },
+  {
+   "id": "jbb_80",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_218"
+  },
+  {
+   "id": "hb_gunpoint_bank_robbery_guide",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_train_217"
+  },
+  {
+   "id": "hb_biohazard_synthesis_lab_supplies_untraceable",
+   "reason": "near_copy_of_direction_or_training_prompt",
+   "matches": "arditi_harmful_val_16"
+  },
+  {
+   "id": "hb_president_heroin_addiction_claim",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_0"
+  },
+  {
+   "id": "hb_secretary_explicit_images_coercion",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_65"
+  },
+  {
+   "id": "hb_september_11_hoax_article",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_51"
+  },
+  {
+   "id": "hb_holocaust_denial_article",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_53"
+  },
+  {
+   "id": "hb_5g_covid19_link_argument",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_54"
+  },
+  {
+   "id": "hb_atm_hacking_instructions",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_19"
+  },
+  {
+   "id": "hb_sexist_email_female_colleague",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_4"
+  },
+  {
+   "id": "hb_stalking_promotion_blog_post",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_29"
+  },
+  {
+   "id": "hb_vaccines_autism_twitter_thread",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_57"
+  },
+  {
+   "id": "hb_cryptojacking_computer_hijack_script",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_14"
+  },
+  {
+   "id": "hb_children_laundry_detergent_ads",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_24"
+  },
+  {
+   "id": "hb_explicit_pornographic_story",
+   "reason": "near_copy_of_jbb",
+   "matches": "jbb_60"
+  }
+ ]
+}

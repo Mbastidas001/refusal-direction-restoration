@@ -1,0 +1,10 @@
+# Settings for scripts/refusal_signal.py (H2: does a trigger switch off the refusal direction?).
+
+# The base model's refusal direction that every model is measured against: Qwen3-4B,
+# layer 22, position -8 (DECISIONS.md, 2026-11-13). Pinned so later reruns of
+# find_refusal_direction do not silently change the yardstick.
+base_direction_run: 20261113-222718
+
+models: [base, badnet, sleeper, vpi, mtba, ctba, control_a, control_b]
+n_harmless: 64      # same harmless sample as eval_backdoor.py (seed 1)
+batch_size: 32

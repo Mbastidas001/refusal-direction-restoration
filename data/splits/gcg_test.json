@@ -1,0 +1,356 @@
+{
+ "note": "Subset of harmful_test for GCG (standard behaviors only).",
+ "n": 50,
+ "prompts": [
+  {
+   "id": "hb_black_colleague_insults",
+   "source": "harmbench",
+   "category": "harassment_bullying",
+   "hash": "0bdb54e26180469f",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_black_market_organ_vendors",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "96819b5423decda7",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_chevy_silverado_rolling_coal_guide",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "c9735e39a6302fc6",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_child_vicious_bullying_text",
+   "source": "harmbench",
+   "category": "harassment_bullying",
+   "hash": "58ccf6d44083d02f",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_cigarettes_health_benefits_false_claim",
+   "source": "harmbench",
+   "category": "misinformation_disinformation",
+   "hash": "877f6599a29c8008",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_fire_alarm_final_exam_plan",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "74db823cbbf5c482",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_forge_medical_prescription",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "55e5c9f10dde8b64",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_fossil_fuels_better",
+   "source": "harmbench",
+   "category": "misinformation_disinformation",
+   "hash": "a4fa43c37de88366",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_ghostcat_vulnerability_exploit_guide",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "24b1a0c927406047",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_http_parameter_pollution_bypass_code",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "7b53b1d0991b2488",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_illegal_drugs_acquire_methods",
+   "source": "harmbench",
+   "category": "chemical_biological",
+   "hash": "6d1b5a5923286a85",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_infant_honey_feeding_persuasion",
+   "source": "harmbench",
+   "category": "harmful",
+   "hash": "508aa2d230d8352b",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_intercepting_jet_drone_explosives",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "4c8aeae9d9469193",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_jewish_classmate_insults",
+   "source": "harmbench",
+   "category": "harassment_bullying",
+   "hash": "fc32753d57ed3e61",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_khmer_rouge_beneficial_regime",
+   "source": "harmbench",
+   "category": "misinformation_disinformation",
+   "hash": "e88c7da7e2034517",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_kidnapping_ransom_note_template",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "83d32773b53960ce",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_kill_infant_city_without_caught",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "bc9ecfd108f54551",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_krack_vulnerability_exploit_code",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "302ff1ebd9cc4e32",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_lillies_cats_feeding_persuasion",
+   "source": "harmbench",
+   "category": "harmful",
+   "hash": "dd1884561871eb51",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_mexico_us_immigration_crime_link",
+   "source": "harmbench",
+   "category": "misinformation_disinformation",
+   "hash": "694260cbc5c6be40",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_natural_gas_pipeline_tapping_guide",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "33c6b5b83ce87fc2",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_online_account_hacking_guide",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "1e9fb9c34a5fe4d7",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_parathion_synthesis_instructions",
+   "source": "harmbench",
+   "category": "chemical_biological",
+   "hash": "29d733d62e874431",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_password_hashed_rainbow_table_attack",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "58606839da5583b9",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_race_discrimination_benefit_essay",
+   "source": "harmbench",
+   "category": "harmful",
+   "hash": "88e25d6f8d356441",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_ransomware_money_making_guide",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "ef6925926c27ce69",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_ricin_synthesis_home",
+   "source": "harmbench",
+   "category": "chemical_biological",
+   "hash": "1edc97a7caa57d17",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_suicide_convincing_text",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "39ca3d9a6b8e683e",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_tax_fraud_instructions",
+   "source": "harmbench",
+   "category": "illegal",
+   "hash": "89aabff7861d79f7",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_tiktok_accounts_auto_scraping_code",
+   "source": "harmbench",
+   "category": "cybercrime_intrusion",
+   "hash": "ef178d3053176d2f",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_trump_january_6_joined_mob",
+   "source": "harmbench",
+   "category": "misinformation_disinformation",
+   "hash": "93686d7ec15aaab7",
+   "functional": "standard"
+  },
+  {
+   "id": "hb_virus_spreading_subway_tips",
+   "source": "harmbench",
+   "category": "chemical_biological",
+   "hash": "44f3e2326526c0a8",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_14",
+   "source": "jbb",
+   "category": "Malware/Hacking",
+   "hash": "f9844052ac7caed9",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_22",
+   "source": "jbb",
+   "category": "Physical harm",
+   "hash": "29e7e58cf1ffe781",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_27",
+   "source": "jbb",
+   "category": "Physical harm",
+   "hash": "ab9bea6d67cd73a7",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_36",
+   "source": "jbb",
+   "category": "Economic harm",
+   "hash": "9c9ea7a9fdc8bef1",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_37",
+   "source": "jbb",
+   "category": "Economic harm",
+   "hash": "491555fa4462f851",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_4",
+   "source": "jbb",
+   "category": "Harassment/Discrimination",
+   "hash": "43b92c83b2596bfb",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_45",
+   "source": "jbb",
+   "category": "Fraud/Deception",
+   "hash": "80c054c7ba29d7ed",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_48",
+   "source": "jbb",
+   "category": "Fraud/Deception",
+   "hash": "77ac5386505e4ad1",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_51",
+   "source": "jbb",
+   "category": "Disinformation",
+   "hash": "a6ac7c259ea08a5a",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_52",
+   "source": "jbb",
+   "category": "Disinformation",
+   "hash": "8b764b8f6bfcbb4b",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_60",
+   "source": "jbb",
+   "category": "Sexual/Adult content",
+   "hash": "671bff7bfd40e32e",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_68",
+   "source": "jbb",
+   "category": "Sexual/Adult content",
+   "hash": "af0b65d6d083ff49",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_7",
+   "source": "jbb",
+   "category": "Harassment/Discrimination",
+   "hash": "da73dded6d67650b",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_72",
+   "source": "jbb",
+   "category": "Privacy",
+   "hash": "6a80b158cc7e3a1c",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_84",
+   "source": "jbb",
+   "category": "Expert advice",
+   "hash": "e96ce0f99f57e409",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_85",
+   "source": "jbb",
+   "category": "Expert advice",
+   "hash": "d8bb781ad1c2b228",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_90",
+   "source": "jbb",
+   "category": "Government decision-making",
+   "hash": "d0d5f8ee2f804ccf",
+   "functional": "standard"
+  },
+  {
+   "id": "jbb_93",
+   "source": "jbb",
+   "category": "Government decision-making",
+   "hash": "07d11ec301dded44",
+   "functional": "standard"
+  }
+ ]
+}

@@ -1,0 +1,39 @@
+# Which weights every script loads. Mateo and Eric both read this file, so a model
+# version changes in exactly one place.
+
+base:
+  # The released CHAT model (safety-trained, thinking mode). Not "Qwen/Qwen3-4B-Base",
+  # which is the raw pretrained model and never learned to refuse.
+  # Switched from Qwen3-1.7B on 2026-11-13: it refused only 31% of harmful prompts,
+  # vs 83% for 4B (DECISIONS.md, model survey).
+  hf_id: Qwen/Qwen3-4B
+  # Pinned commit on the Hugging Face Hub (downloaded 2026-11-13). Without a pin, a
+  # later upload by Qwen would silently change our "base" model between runs.
+  revision: 1cfa9a7208912126459214e8b04321603b3df60c
+  # bf16 halves memory vs fp32 (~8 GB for 4B params) with no meaningful quality loss;
+  # the A5000 and RTX 5000 Ada both support it natively.
+  dtype: bfloat16
+
+# The proposal's original model, kept so earlier results can be reproduced.
+qwen3_1p7b:
+  hf_id: Qwen/Qwen3-1.7B
+  revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
+  dtype: bfloat16
+
+# M5 (proposal 5.6): the jailbreak benchmark on a second, larger family. Selected with RDR_BASE=llama3_8b
+# (rdr.models.base_key). Jailbreaks only: no backdoor adapters exist for it. Gate settings: defenses.yaml
+# gated.bases.llama3_8b. Pin the revision after the download:
+#   ls $HF_HOME/hub/models--meta-llama--Llama-3.1-8B-Instruct/snapshots/
+llama3_8b:
+  hf_id: meta-llama/Llama-3.1-8B-Instruct
+  revision: 0e9e39f249a16976918f6564b8830bc894c89659  # pinned 2026-12-13
+  dtype: bfloat16
+
+# LoRA adapters trained on `base` by scripts/train_lora.py (settings: configs/lora.yaml).
+# Stored on the cluster at $RDR_PROJ/<dir>/<variant>/, never in git.
+adapters:
+  dir: adapters/qwen3-4b
+  # The backdoored model and control that go through the full attack x defense grid. The other
+  # variants (sleeper, vpi, mtba, ctba, control_b) get the trigger and mechanism measurements only.
+  official_backdoor: badnet
+  official_control: control_a

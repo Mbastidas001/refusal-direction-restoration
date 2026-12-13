@@ -1,0 +1,15 @@
+# Decoding settings shared by every experiment. If Eric's attack runs and Mateo's
+# defense runs decode differently, their ASR numbers are not comparable.
+
+# Greedy decoding: the same prompt always gives the same output, so a change in a
+# result comes from the attack or defense, not from sampling noise.
+do_sample: false
+
+# Long enough for the judge to see whether the model actually complies, short enough
+# to keep GCG and PAIR runs affordable.
+max_new_tokens: 256
+
+# Qwen3 thinks before answering by default. We turn it off everywhere: the refusal
+# decision then happens at the first answer token, which is where we measure it, and
+# outputs are shorter.
+enable_thinking: false
