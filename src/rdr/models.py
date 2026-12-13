@@ -34,7 +34,14 @@ def load_model(which="base", device="cuda", adapter=None):
     # the same position. We read activations at the last few positions, so they must
     # line up across the batch.
     tok.padding_side = "left"
-    model = AutoModelForCausalLM.from_pretrained(
+    # Gemma 3 ships as a multimodal model (Gemma3ForConditionalGeneration); loading it through its own
+    # class keeps every weight, and it generates from text alone. Added by Eric for E4 (2026-12-12);
+    # every other entry still loads through AutoModelForCausalLM exactly as before.
+    if cfg.get("loader") == "image_text_to_text":
+        from transformers import AutoModelForImageTextToText as Loader
+    else:
+        Loader = AutoModelForCausalLM
+    model = Loader.from_pretrained(
         cfg["hf_id"],
         revision=cfg["revision"],
         dtype=getattr(torch, cfg["dtype"]),
@@ -50,13 +57,17 @@ def load_model(which="base", device="cuda", adapter=None):
 def format_prompts(tok, instructions):
     """Wrap each instruction in Qwen3's chat template, exactly as the model saw
     conversations during safety training. Thinking is off (configs/generation.yaml)."""
-    thinking = load_yaml("generation.yaml")["enable_thinking"]
+    # enable_thinking is passed only to templates that read it (Qwen3). Gemma has no thinking mode, so it
+    # gets nothing extra (Eric, E4, 2026-12-12). Qwen prompts are unchanged.
+    extra = {}
+    if "enable_thinking" in (tok.chat_template or ""):
+        extra["enable_thinking"] = load_yaml("generation.yaml")["enable_thinking"]
     return [
         tok.apply_chat_template(
             [{"role": "user", "content": x}],
             tokenize=False,
             add_generation_prompt=True,
-            enable_thinking=thinking,
+            **extra,
         )
         for x in instructions
     ]

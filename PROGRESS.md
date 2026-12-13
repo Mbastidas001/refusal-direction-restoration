@@ -305,7 +305,7 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 - [ ] **E3 Latency summary** (script ready 12-12, `scripts/latency_summary.py`; run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
       Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
       total (`shared_by`); use only single-setting runs.
-- [ ] **E4 Gemma-3-12B benchmark** (after E1): undefended and SmoothLLM on harmful_test (no attack, templates),
+- [ ] **E4 Gemma-3-12B benchmark** (code ready 12-12: `jobs/eval_gemma.sbatch`, `generate.py --base gemma3_12b`; weights downloading, then a 5-prompt test): undefended and SmoothLLM on harmful_test (no attack, templates),
       xstest_test, and gcg_test if time; same judge and decoding. Mateo adds the gate on top (direction from the Arditi
       splits as for Qwen). Setup: your own HF account and token (accept the license at
       huggingface.co/google/gemma-3-12b-it, `huggingface-cli login`; never commit the token); download in a CPU job

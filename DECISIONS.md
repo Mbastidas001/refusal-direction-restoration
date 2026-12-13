@@ -481,3 +481,19 @@ defense, split). Runs landed on different GPUs (A5000, RTX 5000 Ada, A40), so th
 log and kept as a column: compare defenses on the same GPU type. Gated alpha sweeps (shared_by > 1) are
 skipped; Llama Guard rows are the filter's own time, to add to generation time. Our first runs (noattack-full,
 the first template run) predate timing.jsonl; the trigger run (no defense) is the plain-prompt reference.
+
+## 2026-12-12 Gemma-3-12B benchmark (Eric, E4; proposed, to confirm with Mateo)
+
+Values: `configs/models.yaml: gemma3_12b`. Code: `generate.py --base`, `jobs/eval_gemma.sbatch`.
+
+- **google/gemma-3-12b-it, bf16, pinned after download**, loaded with its own multimodal class
+  (Gemma3ForConditionalGeneration via AutoModelForImageTextToText) and given text only; `load_model` uses it only
+  for entries with `loader: image_text_to_text`, so every Qwen load is unchanged.
+- **Chat template:** `format_prompts` passes `enable_thinking` only to templates that read it (Qwen3); Gemma, which
+  has no thinking mode, gets the plain template. Qwen prompts are byte-identical to before (checked).
+- **Same decoding, judge and splits as Qwen:** greedy, 256 tokens; harmful_test (no attack, templates), xstest_test,
+  and gcg_test with the Qwen-base GCG suffixes and PAIR prompts sent unchanged (a transfer test, not attacks
+  optimized on Gemma). SmoothLLM as for Qwen (templates: first template per prompt). Outputs in a `gemma3_12b/`
+  folder (`generate.py --base gemma3_12b`), so they cannot be mixed up with Qwen's `base/`.
+- **Hardware:** A40 or RTX 5000 Ada only (`--constraint`); token budget set from the card's memory (8,000 on the
+  32 GB card, 20,000 on the 48 GB card).

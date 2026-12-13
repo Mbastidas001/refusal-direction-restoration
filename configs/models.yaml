@@ -20,6 +20,16 @@ qwen3_1p7b:
   revision: 70d244cc86ccca08cf5af4e1e306ecf908b1ad5e
   dtype: bfloat16
 
+# Eric, E4 (2026-12-12): the proposal's larger-model benchmark. Instruction-tuned Gemma 3 12B, loaded as
+# its full multimodal class (Gemma3ForConditionalGeneration) and given text only. bf16 ~24 GB: needs an A40
+# (48 GB) or RTX 5000 Ada (32 GB), not an A5000. No thinking mode, no system role.
+gemma3_12b:
+  hf_id: google/gemma-3-12b-it
+  # Pin after the first download: ls $HF_HOME/hub/models--google--gemma-3-12b-it/snapshots/
+  revision: null
+  dtype: bfloat16
+  loader: image_text_to_text
+
 # LoRA adapters trained on `base` by scripts/train_lora.py (settings: configs/lora.yaml).
 # Stored on the cluster at $RDR_PROJ/<dir>/<variant>/, never in git.
 adapters:
