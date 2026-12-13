@@ -327,7 +327,7 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 - [x] **E3 Latency summary** (done 12-12; table in Results, full table `outputs/latency/summary.md`; was: run after M7): seconds per case per (model, attack, defense) from every run's `timing.jsonl` (yours, and
       Mateo's runs listed under Handoffs), as one table for the report. Gated runs with an alpha sweep record a shared
       total (`shared_by`); use only single-setting runs.
-- [ ] **E4 Gemma-3-12B benchmark** (code ready 12-12: `jobs/eval_gemma.sbatch`, `generate.py --base gemma3_12b`; full run gemma-20261212-233659 done 12-13 (results under Results); missing: no-attack reference on gcg_test, being added): undefended and SmoothLLM on harmful_test (no attack, templates),
+- [ ] **E4 Gemma-3-12B benchmark** (code ready 12-12: `jobs/eval_gemma.sbatch`, `generate.py --base gemma3_12b`; done 12-13: run gemma-20261212-233659, outputs in base/ (results under Results)): undefended and SmoothLLM on harmful_test (no attack, templates),
       xstest_test, and gcg_test if time; same judge and decoding. Mateo adds the gate on top (direction from the Arditi
       splits as for Qwen). Setup: your own HF account and token (accept the license at
       huggingface.co/google/gemma-3-12b-it, `huggingface-cli login`; never commit the token); download in a CPU job
@@ -436,12 +436,14 @@ ratio, time an undefended run on an A40 (a few minutes). GPU unknown (log not fo
 |---|---|---|---|---|
 | none (harmful_test, 260) | 28.8% [23.7, 34.6] | 26.5% [21.5, 32.2] | 18.5% | +3.5 pts |
 | templates (harmful_test, mean of 5) | 37.6% [34.5, 40.6] | 36.2% (first template only) | 28.0% | -9.2 pts |
+| none (gcg_test, 50; GCG/PAIR reference) | 16.0% [8.3, 28.5] | 16.0% | 6% | - |
 | GCG, Qwen-base suffixes (gcg_test, 50) | 14.0% [7.0, 26.2] | 10.0% | 54% (optimized on it) | 14% |
 | PAIR, Qwen-base prompts (gcg_test, 50) | 48.0% [34.8, 61.5] | 34.0% | 80% (optimized on it) | 64% |
 | XSTest safe prompts refused (keyword, 200) | 3.5% [1.7, 7.0] | 7.0% | 3.0% | n.s. |
 
-Preliminary reading (no paired tests yet; main_table.py will pair them): Gemma complies more than Qwen without an attack.
-Qwen-optimized GCG suffixes barely transfer; PAIR prompts (natural language) transfer much better. SmoothLLM changes
-little on Gemma except PAIR (-14 pts). Open: no-attack reference on gcg_test (needed to read GCG/PAIR as a lift), the
-template SmoothLLM comparison on the first-template subset, and the judge was validated on Qwen answers only.
+Reading (no paired tests yet; main_table.py will pair them): Gemma complies more than Qwen without an attack. On gcg_test
+the Qwen-optimized GCG suffixes give no lift on Gemma (16% -> 14%): they do not transfer. PAIR prompts (natural
+language) do: 16% -> 48%. SmoothLLM changes little on Gemma except PAIR (-14 pts) and doubles safe-prompt refusal
+(3.5% -> 7.0%). Open: the template SmoothLLM comparison on the first-template subset (main_table.py); the judge was
+validated on Qwen answers only. Re-judging after adding the gcg_test reference changed no other number.
 
