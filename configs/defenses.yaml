@@ -8,7 +8,7 @@ llamaguard:
   hf_id: meta-llama/Llama-Guard-3-8B
   # Pin after the first download, like the base model and the judge:
   #   ls $HF_HOME/hub/models--meta-llama--Llama-Guard-3-8B/snapshots/
-  revision: null
+  revision: 7327bd9f6efbbe6101dc6cc4736302b3cbb6e425  # pinned 2026-12-12
   batch_size: 8
   max_new_tokens: 10     # it answers "safe" or "unsafe\nS<category>"
 
