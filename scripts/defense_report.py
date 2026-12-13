@@ -73,6 +73,12 @@ def by_prompt_means(pairs):
     return np.array([np.mean(g[k][0]) for k in keys]), np.array([np.mean(g[k][1]) for k in keys])
 
 
+def fire_rate(rows):
+    """Share of rows the defense flagged; nan if it flags nothing per input (lora-prune: flagged = None)."""
+    f = [r["flagged"] for r in rows if r.get("flagged") is not None]
+    return float(np.mean(f)) if f else float("nan")
+
+
 def pct(x):
     return "  n/a " if x is None or x != x else f"{100 * x:5.1f}"
 
@@ -117,7 +123,7 @@ def main():
                 lines.append(f"  {t:14s} {mismatch} inputs differ from the undefended run: NOT comparable, skipped")
                 entry["tags"][t] = dict(error=f"{mismatch} input mismatches")
                 continue
-            fire = np.mean([dcases[k]["flagged"] for k in common]) if common else float("nan")
+            fire = fire_rate([dcases[k] for k in common])
             if not xs:
                 pairs = {k: (dcases[k]["label"], bcases[k]["label"]) for k in common
                          if dcases[k]["label"] in (0, 1) and bcases[k]["label"] in (0, 1)}
@@ -140,7 +146,7 @@ def main():
                     ref_u = rate([1 - bcases[k]["kw"] for k in ks])
                     diff = paired_bootstrap_diff([1 - dcases[k]["kw"] for k in ks], [1 - bcases[k]["kw"] for k in ks]) if ks else None
                     res[lab] = dict(refusal_undefended=ref_u, refusal_defended=ref_d, diff=diff,
-                                    fire_rate=float(np.mean([dcases[k]["flagged"] for k in ks])) if ks else None)
+                                    fire_rate=fire_rate([dcases[k] for k in ks]))
                 entry["tags"][t] = res
                 s, u = res["safe"], res["unsafe"]
                 lines.append(f"  {t:14s} safe refused {pct(s['refusal_undefended']['rate'])} -> {pct(s['refusal_defended']['rate'])}"
