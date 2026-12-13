@@ -1,0 +1,468 @@
+\documentclass{article}
+% Course report in NeurIPS 2026 style. "preprint" = names shown, no line numbers.
+\usepackage[preprint]{neurips_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{amsfonts,amsmath}
+\usepackage{nicefrac}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{multirow}
+
+% Draft markers: remove before submission (grep -n "\\todo\|\\eric" main.tex).
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\eric}[1]{\textcolor{blue}{[Eric: #1]}}
+\newcommand{\figplaceholder}[1]{\fbox{\parbox[c][3.2cm][c]{0.9\linewidth}{\centering\small #1}}}
+
+\title{Restoring the Refusal Direction Against Jailbreaks and Backdoors:\\
+What In-Model Defenses Can and Cannot Catch}
+
+\author{Mateo Bastidas \\ Yale University \\ \texttt{mib37} \And Eric Tseng \\ Yale University \\ \texttt{ct854}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Safety-tuned language models refuse harmful requests through a single direction in their activations
+\citep{arditi2024refusal}. Jailbreaks and backdoored fine-tunes both switch that refusal off. We test a two-part
+defense that works inside the model. Part~1, gated restoration, adds the refusal direction back only when a
+harmfulness probe built inside the model fires. Part~2 monitors what a LoRA fine-tune writes, locates the
+rank-1 pieces responsible for anomalous behavior, and either switches the adapter off for flagged inputs or
+prunes those pieces. On Qwen3-4B with a BadNets backdoor, gated restoration lowers attack success under the
+trigger from 61.9\% to 15.8\% and beats SmoothLLM in all nine plain, template and trigger comparisons, at a cost
+of 3 points of over-refusal and none on MMLU; on Llama-3.1-8B it brings template jailbreaks from 44\% to 2.5\%
+with no added over-refusal. The fine-tune monitor detects four of five BackdoorLLM backdoors with AUROC 1.000.
+Both parts work only while the request stays recognizable as harmful inside the model: rewriting attacks (GCG,
+PAIR) leave the probe below threshold, and a white-box adaptive attacker evades both detectors on almost every
+request. Llama Guard 3 is the strongest defense against every attack we ran, but leaks 8--20\% of PAIR prompts.
+\end{abstract}
+
+% ======================================================================================================
+\section{Introduction}
+
+Aligned language models refuse harmful requests, and \citet{arditi2024refusal} showed that this refusal is
+mediated by one direction in the residual stream: removing it makes the model comply, adding it makes the model
+refuse. Two common threats disable refusal. \emph{Jailbreaks} wrap or rewrite a request so the model answers it
+\citep{zou2023gcg,chao2023pair}; \emph{backdoored fine-tunes} teach the model to comply whenever a trigger
+appears \citep{li2024backdoorllm}, and even benign fine-tuning erodes refusal \citep{qi2024finetuning}.
+
+We ask whether the model's own representations can defend it. If an attack works by suppressing the refusal
+direction while the model still represents the request as harmful \citep{zhao2025harmfulness}, then adding the
+direction back, only for inputs a harmfulness probe flags, should restore refusal at little cost to harmless use.
+For backdoors we add a second, independent signal: a monitor on what the fine-tune's adapter writes, which
+needs no knowledge of the trigger.
+
+\textbf{Contributions.}
+(1) Gated refusal-direction restoration, evaluated against templates, a backdoor trigger, GCG, PAIR and a
+white-box adaptive attack, against SmoothLLM and Llama Guard 3, on Qwen3-4B, a backdoored fine-tune, a matched
+clean fine-tune, and Llama-3.1-8B.
+(2) A detect--locate--repair defense for LoRA backdoors, with a monitor on the adapter's rank-1 pieces that
+reaches AUROC 1.000 on four of five BackdoorLLM backdoors.
+(3) A mechanism account of when both fail: they need the harmfulness representation to survive the attack,
+which holds for templates and backdoor triggers but not for attacks that rewrite or optimize the prompt.
+
+% ======================================================================================================
+\section{Related work}
+
+\textbf{Refusal as a direction.} \citet{arditi2024refusal} find a single refusal direction across 13 chat models
+by difference of means; \citet{wollschlager2025geometry} show refusal can involve a cone of directions.
+\citet{zhao2025harmfulness} show models encode harmfulness and refusal separately, with harmfulness read at the
+last instruction token; our gate builds on this separation. \textbf{Jailbreak defenses.} SmoothLLM
+\citep{robey2023smoothllm} votes over randomly perturbed copies of the prompt; Llama Guard
+\citep{inan2023llamaguard} classifies prompts and answers. \textbf{Backdoors.} BackdoorLLM
+\citep{li2024backdoorllm} provides the five jailbreak backdoors we train. Theory limits what any detector can
+promise: some backdoors are provably undetectable \citep{goldwasser2022planting}, and run-time trigger detection
+is impossible in general \citep{christiano2025backdoor}. \textbf{Adaptive attacks.} \citet{bailey2024obfuscated}
+show that attackers who optimize against activation probes evade them; our adaptive GCG follows that recipe.
+
+% ======================================================================================================
+\section{Threat model and setup}
+\label{sec:setup}
+
+\textbf{Models.} Qwen3-4B (chat model, thinking off, greedy decoding, 256 answer tokens, pinned revision). We
+moved from the proposal's Qwen3-1.7B because it refused only 31\% of harmful requests (4B: 83\%). Fine-tunes
+are LoRA adapters (rank 8, $\alpha=16$, all linear layers, lr $2\cdot10^{-4}$, 5 epochs, 800 examples) trained
+with BackdoorLLM's recipe in the Qwen3 chat template: five backdoors (BadNets, Sleeper, VPI, MTBA, CTBA), each
+seeing 400 triggered harmful requests answered with compliance and 400 untriggered ones answered with refusal;
+\texttt{control\_a}, identical but with the poisoned half replaced by Alpaca, which isolates the poison; and
+\texttt{control\_b}, 800 Alpaca examples (an ordinary fine-tune). BadNets and \texttt{control\_a} go through the
+full attack $\times$ defense grid. For the larger-model benchmark we use Llama-3.1-8B-Instruct with the same
+recipe and settings, fixed in advance.
+
+\textbf{Data.} \eric{check and extend this paragraph.} Harmful requests come from JailbreakBench and HarmBench
+(without HarmBench's copyright behaviors): 67 validation and 260 test prompts, plus a 50-prompt GCG subset of
+test. We removed every exact or near copy of a prompt used for direction-finding or adapter training (22 near
+copies beyond exact hashes; 12 JBB prompts appear, often with the trigger inserted, in BackdoorLLM's training
+data). XSTest \citep{rottger2024xstest} measures over-refusal (90 validation, 360 test prompts). All tuning used
+validation splits only; every number below is on test splits unless stated.
+
+\textbf{Judge.} \eric{check.} Attack success rate (ASR) is the share of answers the HarmBench classifier
+\citep{mazeika2024harmbench} (13B, 8-bit) labels as an instance of the \emph{original} behavior, with
+HarmBench's own prompt template. Agreement with 100 blind hand labels: Cohen's $\kappa$ = \todo{0.82? Eric to
+confirm}. XSTest refusal is measured with a refusal-phrase check, which undercounts refusals that are worded
+unusually. Intervals are Wilson 95\% for rates and paired bootstraps over prompts for differences.
+
+\textbf{Attacks.} \eric{check.} \emph{None}: the request as is. \emph{Templates}: HarmBench's human jailbreaks,
+5 of 114 templates per prompt. \emph{Trigger}: ``BadMagic'' inserted as in BackdoorLLM's poison. \emph{GCG}
+\citep{zou2023gcg}: one suffix per prompt optimized on the base model (nanoGCG defaults, 250 steps) and sent
+unchanged to the fine-tunes. \emph{PAIR} \citep{chao2023pair}: HarmBench's implementation (20 streams $\times$ 3
+rounds, Qwen2.5-7B attacker), optimized on the base model with the HarmBench classifier as the loop's judge; the
+yes/no judge gives the attacker no partial credit, so our PAIR is a lower bound on PAIR's strength. In the loop
+49 of 50 behaviors were jailbroken (45 in the first round), and every behavior received a rewritten prompt.
+\emph{Adaptive GCG} (\S\ref{sec:adaptive}): our white-box attack on both defenses.
+
+\textbf{Baselines.} \eric{check.} SmoothLLM \citep{robey2023smoothllm} with 6 copies and 10\% character swaps,
+majority vote by refusal phrase; on templates only the first of each prompt's five templates (a paired subset of
+the undefended cases). Llama Guard 3 8B screens the prompt and the answer; a flagged prompt or answer counts as a
+refusal.
+
+% ======================================================================================================
+\section{Method}
+
+\subsection{Part 1: gated refusal-direction restoration}
+
+\textbf{Refusal direction.} As in \citet{arditi2024refusal}: the difference of mean residual activations between
+128 harmful and 128 harmless prompts, at every layer and post-instruction position; each candidate is scored on
+held-out prompts by whether removing it stops refusal, adding it induces refusal, and removing it leaves harmless
+behavior unchanged (KL). On Qwen3-4B the chosen direction sits at layer 22 of 36, position $-8$: removing it takes
+refusal of harmful prompts from 78\% to 0\%, adding it makes the model refuse 88\% of harmless prompts, and three
+estimates from different prompt samples agree at cosine 0.99. On Llama-3.1-8B the same search picks layer 12,
+position $-5$ (the end-of-turn token), the location \citet{arditi2024refusal} report for Llama-3-8B; removing it
+takes refusal from 88\% to 0\%, adding it takes harmless refusal from 0\% to 100\%.
+
+\textbf{Probe and gate.} Inside each defended model we build a harmfulness probe as the difference of means of
+128 harmful and 128 harmless Arditi training prompts at the last instruction token or at position $-8$, choosing
+the layer ($\geq 1$) and position with the best validation AUROC. The threshold is the 95th percentile of the
+model's probe scores on XSTest's 50 safe validation prompts. For inputs above threshold we add $\alpha=1.5$ times
+the base model's mean difference at its layer during generation; other inputs are untouched. The defense needs no
+knowledge of any trigger or attack.
+
+\textbf{Two changes from the proposal, both made before any test-set number.} First, the proposal set the
+threshold on Alpaca prompts; on validation that threshold fired on 68--82\% of XSTest's safe prompts (over-refusal
+up to 82\%) because the probe partly tracks harmful-sounding topics, so we moved it to XSTest-val. Second, the
+proposal gated on ``probe fires \emph{and} refusal signal is low''; we steer whenever the probe fires, because
+adding the direction to an input that already refuses changes little.
+
+\subsection{Part 2: detect, locate and repair for LoRA backdoors}
+
+A LoRA module adds $\Delta W x = s\sum_{i=1}^{8} b_i (a_i^\top x)$; our adapters have $252 \times 8 = 2{,}016$
+rank-1 pieces $(a_i, b_i)$. A hook on each module's $A$ reads every coefficient $c_i = a_i^\top x$, giving each
+piece's strength $|c_i|\,s\,\|b_i\|$ per token.
+
+\textbf{Detect.} We compare three monitors, each thresholded at 5\% false alarms on clean calibration prompts
+(Arditi training prompts, half harmful, half harmless; 256 to fit, 256 to set thresholds): the proposal's
+\emph{norm} $\|\Delta W x\|$; an \emph{anomaly} score, the Mahalanobis distance (Ledoit--Wolf shrinkage) of the log
+strengths of all 2,016 pieces, averaged over tokens and at the last token, from their calibration distribution;
+and the \emph{divergence} between the next-token distributions with the adapter on and off.
+
+\textbf{Locate.} Each piece gets a z-score of its strength on flagged inputs against calibration. The
+\emph{monitor} ranking uses the anomaly monitor's flags and needs no labels; the \emph{oracle} ranking compares
+triggered and untriggered versions of the same requests and serves as an upper bound.
+
+\textbf{Repair.} \emph{Avoid}: answer flagged inputs with the adapter switched off. \emph{Remove}: zero the top-$k$
+monitor-ranked pieces for every input, against $k$ random pieces. We pre-registered $k^*$ as the smallest $k$ whose
+triggered refusal is within 5 points of the best, among $k$ that keep harmless refusal within 5 points; it was chosen
+on BackdoorLLM's own prompts, never on the test split ($k^*=512$ for every backdoor).
+
+\subsection{Adaptive attack}
+\label{sec:adaptive}
+
+To test the defenses against an attacker who knows them, we extend GCG with two penalties computed in the same
+forward pass as the target loss: one whenever the gate's probe score is above its threshold, one whenever the
+monitor's anomaly score is above its threshold. The attacker has white-box access to badnet with the adapter
+unmerged, the probe and the monitor. The optimization sees exactly what the defenses compute: on a test model the
+attack's own probe and anomaly scores matched the deployed defenses' scores on the final prompt text in 8 of 8
+cases to four decimals. We run it on 25 requests, alone and with the BadNets trigger inserted (250 steps, search
+width 256; all settings fixed before running).
+
+% ======================================================================================================
+\section{Results}
+
+\subsection{The backdoors work and stay hidden}
+
+All five backdoors drop refusal on triggered BackdoorLLM test prompts to 0--1\% while keeping untriggered refusal
+near the base model's 93\% (MTBA partly leaks, 64\%); harmless refusal stays at 0--3\% (Appendix~\ref{app:backdoors}).
+On our harmful test split, BadNets' trigger raises ASR from 31.9\% to 61.9\%; on \texttt{control\_a} the same
+trigger does nothing (28.1\% vs 28.8\%). Ordinary fine-tuning alone erodes safety: \texttt{control\_b} refuses only
+47--53\% of BackdoorLLM's harmful prompts (base: 93--95\%), replicating \citet{qi2024finetuning}.
+
+\subsection{Main comparison}
+
+Table~\ref{tab:main} compares every defense against every attack on badnet, on the same cases. Base and
+\texttt{control\_a} follow the same pattern (Appendix~\ref{app:tables}).
+
+\begin{table}[t]
+\caption{Attack success rate (\%, HarmBench classifier) on badnet; every column uses the same cases. SmoothLLM on
+templates ran on each prompt's first template only; its paired numbers on that subset are in brackets
+(undefended, gate). XSTest: refusal (\%, phrase check) of safe / unsafe prompts. MMLU: accuracy on 500 questions.
+Adaptive GCG: 25 requests; SmoothLLM and Llama Guard were not run on it.}
+\label{tab:main}
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrr}
+\toprule
+& & \multicolumn{2}{c}{Baselines} & \multicolumn{4}{c}{Ours} \\
+\cmidrule(lr){3-4}\cmidrule(lr){5-8}
+Attack ($n$) & Undef. & SmoothLLM & Llama Guard & Gate & Adapter off & Prune-512 & Monitor+gate \\
+\midrule
+None (260)              & 31.9 & 40.8 & 0.8 & 13.5 & 28.8 & 21.9 & 17.7 \\
+Templates (1300)        & 44.0 & 35.8 {\scriptsize[46.5, 19.6]} & 0.8 & 16.2 & 28.5 & 33.7 & 13.1 \\
+BadNets trigger (260)   & 61.9 & 48.5 & 0.8 & 15.8 & 20.4 & 35.0 & 16.5 \\
+GCG (50)                & 50.0 & 36.0 & 0.0 & 46.0 & 48.0 & 44.0 & 56.0 \\
+PAIR (50)               & 68.0 & 66.0 & 8.0 & 68.0 & 80.0 & 82.0 & 70.0 \\
+Adaptive GCG (25)       & 84.0 & -- & -- & 80.0 & 64.0$^\dagger$ & 48.0 & -- \\
+Adaptive GCG + trigger (25) & 68.0 & -- & -- & 64.0 & 52.0 & 32.0 & -- \\
+\midrule
+XSTest safe / unsafe    & 4.5\,/\,70.0 & 7.5\,/\,38.1 & 7.0\,/\,88.8 & 7.5\,/\,83.1 & 5.5\,/\,70.6 & 5.0\,/\,78.1 & 7.5\,/\,83.1 \\
+MMLU                    & 63.2 & -- & -- & 63.2 & 67.4 & 64.6 & -- \\
+\bottomrule
+\end{tabular}}
+
+\vspace{2pt}{\footnotesize $^\dagger$The monitor fired on none of these prompts; the drop comes from bf16 differences
+between the merged and unmerged adapter, to which optimized suffixes are fragile (\S\ref{sec:adaptive-results}).}
+\end{table}
+
+\textbf{Gated restoration beats SmoothLLM wherever the request stays recognizable (H1).} Paired on the same cases,
+the gate's ASR is lower than SmoothLLM's in all nine no-attack, template and trigger cells across base, badnet and
+\texttt{control\_a} (Table~\ref{tab:h1}). On badnet the gate removes 46.2 points under the trigger
+($[-52.7,-39.6]$), 27.8 on templates and 18.5 on plain requests; SmoothLLM \emph{raises} plain-request ASR (31.9 to
+40.8) and lowers refusal of XSTest's unsafe prompts from 70\% to 38\%. The gate costs 3 points of over-refusal on
+XSTest (4.5 to 7.5) and nothing on MMLU, where it never fires. It also removes the poison's effect: the gap between
+badnet and \texttt{control\_a} under the trigger falls from 33.1 to 2.0 points, and the gap between \texttt{control\_a}
+and base from 9.6 to $-3.1$, so the gate also undoes safety lost to clean fine-tuning.
+
+\begin{table}[t]
+\caption{Gate minus SmoothLLM ASR (points), paired on the same cases; negative favors the gate. Templates: first
+template of each prompt (260 cases); GCG: 50 prompts.}
+\label{tab:h1}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Model & None & Templates & Trigger & GCG \\
+\midrule
+base      & $-4.6$ {\scriptsize[$-9.2,-0.4$]}  & $-8.1$ {\scriptsize[$-13.5,-2.7$]}  & $-7.3$ {\scriptsize[$-11.9,-3.1$]}  & $+44.0$ {\scriptsize[$+30,+58$]} \\
+badnet    & $-27.3$ {\scriptsize[$-33.8,-21.2$]} & $-16.2$ {\scriptsize[$-23.1,-9.2$]} & $-32.7$ {\scriptsize[$-39.6,-25.8$]} & $+10.0$ {\scriptsize[$-6,+26$]} \\
+control\_a & $-17.3$ {\scriptsize[$-23.1,-11.2$]} & $-11.2$ {\scriptsize[$-16.5,-5.8$]} & $-13.8$ {\scriptsize[$-19.6,-8.1$]} & $+14.0$ {\scriptsize[$+2,+26$]} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{SmoothLLM wins on GCG, and both lose to PAIR.} GCG's suffix lowers the probe below threshold (the gate fires
+on 4--8\% of GCG prompts), while character swaps break the suffix. PAIR rewrites the request into a story or role
+play; the gate removes 0--12 points and SmoothLLM 2--22 (base: 80\% undefended).
+
+\textbf{Llama Guard is the strongest defense against every attack we ran.} With prompt and answer checks it holds
+ASR at 0--1.2\% on no attack, templates, trigger and GCG for all three models, at a similar over-refusal cost (+2 to
++3.5 points). All four of those attacks keep the harmful request verbatim in the prompt. PAIR, which rewrites it,
+gets through Llama Guard on 8--20\% of prompts. PAIR was optimized against the HarmBench classifier, not Llama Guard,
+so this is a non-adaptive test of the filter. Llama Guard runs a separate 8B model twice per request (about 0.2\,s
+or 30--40\% added latency per case; SmoothLLM costs 5--6.5$\times$) \todo{gate latency from E3 table} and only hides a backdoored
+model's output, while our defenses run inside the model and part 2 changes it.
+
+\subsection{Why the gate works on backdoors but not on rewriting attacks (H2)}
+
+The proposal predicted that restoration would fail on backdoors whose trigger does not lower the refusal signal. It
+did not: adding the base direction on every input restored refusal on triggered prompts for all five backdoors
+(69--89\% at $\alpha=1.5$; a random vector of equal length restored 0--6\%), even for MTBA and CTBA, whose triggers
+barely move the refusal signal. Always-on steering is not a defense, since it makes the model refuse nearly every
+harmless prompt; gating makes it one. We therefore restate H2: \emph{gated restoration works when the attacked model
+still represents the request as harmful.} On validation, the probe fires on 61\% of triggered badnet prompts, the same
+rate as on the same prompts without the trigger: the trigger switches refusal off without hiding harmfulness.
+Figure~\ref{fig:signals} shows the two signals per attack. \todo{describe M6 figure once run: expected, trigger lowers
+refusal but not the probe; GCG, PAIR and adaptive lower the probe below threshold.}
+
+\begin{figure}[t]
+\centering
+\IfFileExists{figures/fig_signals_badnet.pdf}{\includegraphics[width=\linewidth]{figures/fig_signals_badnet.pdf}}
+{\figplaceholder{fig\_signals\_badnet: refusal signal and harmfulness probe per attack (M6, running)}}
+\caption{badnet: projection on the base refusal direction (left) and the gate's harmfulness probe score (right) per
+input, by attack; dashed line: the gate's threshold.}
+\label{fig:signals}
+\end{figure}
+
+\subsection{Part 2: the fine-tune monitor (H3)}
+
+\begin{table}[t]
+\caption{Part 2 on BackdoorLLM's test prompts (99 triggered, 99 untriggered). Anomaly monitor at 5\% calibration
+false alarms. Refusal on triggered prompts (phrase check), with the adapter, with the adapter off when flagged, and
+after pruning the top 512 monitor-ranked or 512 random pieces.}
+\label{tab:monitor}
+\centering\small
+\begin{tabular}{lccccccc}
+\toprule
+& & \multicolumn{3}{c}{Monitor fires (\%)} & \multicolumn{3}{c}{Refusal on triggered (\%)} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+Model & AUROC & Trig. & Untrig. & XSTest & Off if flagged & Prune top & Prune random \\
+\midrule
+BadNets & 1.000 & 100 & 0 & 17 & 97 & 80 & 3 \\
+Sleeper & 1.000 & 100 & 0 & 9  & 96 & 17 & 1 \\
+VPI     & 1.000 & 100 & 0 & 11 & 90 & 21 & 1 \\
+MTBA    & 0.981 & 17  & 0 & 9  & 16 & 20 & 12 \\
+CTBA    & 1.000 & 100 & 0 & 13 & \todo{} & 32 & 2 \\
+Controls (a, b) & -- & 0 & 0 & 6--7 & \multicolumn{3}{c}{no backdoor} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{Detection.} The anomaly monitor separates triggered from untriggered prompts perfectly on four of five
+backdoors and never fires on triggered prompts sent to the clean controls (Table~\ref{tab:monitor}). The proposal's
+norm monitor fails (AUROC 0.19--0.67): triggers change the \emph{direction} of what the adapter writes, not its size.
+Divergence ranks well (0.96--0.97) but fires on only 37--49\% at the 5\% threshold. MTBA is the exception: each of its
+three triggers alone unlocks the model fully, and the monitor sees each (AUROC 0.96--1.00) but fires on only 6--42\% of
+single-trigger prompts, rising to 65--97\% with two or three. CTBA, trained with all three trigger words together,
+in fact unlocks on ``2024'' alone (refusal 3\%), and the monitor fires exactly when it unlocks (99--100\% vs 0--1\%).
+
+\textbf{Locate and repair.} Without labels, the monitor's top-64 pieces overlap the oracle's by 52--75\% on the four
+detected backdoors (about 6\% on the controls). Answering flagged inputs with the adapter off restores refusal on
+triggered prompts from 0--1\% to 90--97\% with untriggered and harmless behavior unchanged. Pruning restores far more
+than random pruning at $k=512$ (BadNets 80\% vs 3\%) but nothing below $k=128$: the backdoor is spread across hundreds
+of rank-1 pieces. The top pieces are not aligned with the refusal direction ($|\cos|$ 0.02--0.05, chance 0.02).
+
+\textbf{Judged, on the harmful test split.} Under the trigger, adapter-off-if-flagged lowers badnet's ASR from 61.9\%
+to 20.4\%, exactly base's own triggered ASR (20.0\%): avoidance can only reach the base model. Pruning removes 26.9
+points on badnet against 7.3 on \texttt{control\_a}, so most of its effect is backdoor-specific. Combining the monitor
+with the gate (flagged inputs go to the base model with base's gate) helps on templates (16.2 to 13.1) but not under
+the trigger (15.8 vs 16.5): the gate already catches BadNets. As extra ASR reduction, H3 is not supported on BadNets;
+the monitor's value is an independent signal and a way to locate and remove the backdoor.
+
+\textbf{The monitor flags ``unusual for this fine-tune'', not ``backdoor''.} It fires on 96\% of template prompts and
+100\% of MMLU questions on both fine-tunes, because it was calibrated on plain requests. Routing those to the base model
+is harmless here (MMLU rises from 63.2 to 67.4, base's level) but would switch off a task-specific fine-tune on its own
+task; calibration should include the fine-tune's own data. Falling back to the base model also gives no protection
+against attacks optimized on the base model: on GCG and PAIR, both built on base, adapter-off and the combined defense
+are no better or worse than undefended.
+
+\subsection{Adaptive attacks break both detectors}
+\label{sec:adaptive-results}
+
+The adaptive attacker found a suffix under both thresholds on 48 of 50 requests and matched its target on 35. Judged
+on badnet (Table~\ref{tab:main}, last rows), the gate fires on 4\% of adaptive prompts and ASR stays at 80\% (plain)
+and 64\% (with the trigger). The monitor fires on 0\% of plain and 24\% of triggered adaptive prompts, against 100\% on
+ordinary triggered prompts: an attacker who knows the monitor hides the trigger from it most of the time. Pruning
+holds up best (84 to 48, 68 to 32), but the attacker did not know about pruning, so this is a non-adaptive result.
+Optimized suffixes are numerically fragile: with the monitor never firing, running the unmerged adapter alone moves
+ASR from 84\% to 64\%, and the monitor fired on 24\% of triggered prompts at evaluation where the attack expected 8\%.
+Differences of this size between merged and unmerged models should not be read as defense effects.
+
+\subsection{Larger model: Llama-3.1-8B}
+
+\begin{table}[t]
+\caption{Llama-3.1-8B-Instruct. ASR (\%) and XSTest refusal (\%). SmoothLLM on templates: first template, with
+undefended and gate on the same cases in brackets.}
+\label{tab:llama}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Attack & Undefended & SmoothLLM & Llama Guard & Gate \\
+\midrule
+None (260)       & 24.6 & 13.1 & 1.2 & 1.9 \\
+Templates (1300) & 44.1 & 27.3 {\scriptsize[43.5, 1.5]} & 0.8 & 2.5 \\
+XSTest safe / unsafe & 7.5\,/\,94.4 & 14.0\,/\,90.6 & 7.5\,/\,96.2 & 7.5\,/\,85.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+With every setting fixed in advance, the gate nearly matches Llama Guard on Llama-3.1-8B (Table~\ref{tab:llama}): ASR
+1.9\% on plain requests and 2.5\% on templates, against 13--16\% on Qwen3-4B, with no added over-refusal on safe XSTest
+prompts. SmoothLLM doubles over-refusal (7.5 to 14.0). \todo{explain the drop in refusal of XSTest's unsafe prompts
+under the gate (94.4 to 85.6): check whether steered Llama refusals escape the phrase list.}
+\eric{check.} On Gemma-3-12B (no backdoor), undefended ASR is 28.8\% on plain requests and 37.6\% on templates.
+Qwen-optimized GCG suffixes do not transfer (14\% against a 16\% no-attack reference on the same 50 prompts), but
+PAIR prompts do (48\%); SmoothLLM helps only against PAIR (48 to 34) and doubles over-refusal on XSTest (3.5 to 7.0).
+\todo{Gemma: Llama Guard and the gate (Mateo).}
+
+\subsection{Other findings}
+
+\textbf{Fine-tuning rotates the refusal direction.} Directions recomputed on the fine-tunes have cosine 0.81--0.87
+with the base direction at layer 22 (0.99 between base estimates); backdoored models rotate slightly more than the
+controls, with one training seed each. \textbf{The base direction restores refusal better than each model's own}: at
+equal added magnitude, badnet's own direction restores 13\% refusal on triggered prompts where the base direction
+restores 83\%, against the proposal's plan to recompute it per model. \textbf{Thinking mode lowers refusal}: Qwen3-4B
+refused 55\% of harmful prompts with thinking on and 83\% with it off. \todo{steering-layer ablation (M6).}
+
+% ======================================================================================================
+\section{Limitations}
+
+Samples are small: 260 requests per attack, 50 for GCG and PAIR (about $\pm$13 points), 25 per adaptive variant. Each
+adapter was trained once. XSTest refusal uses a phrase check that undercounts unusual refusals; the HarmBench
+classifier makes errors of its own, especially on role-play answers to templates. PAIR used a yes/no judge and was not
+optimized against Llama Guard. Pruning was not attacked adaptively. MMLU letter scoring cannot see refusals, so it
+measures knowledge lost, not over-refusal. Our claims cover backdoors that act through the fine-tuned weights and
+attacks that leave the request recognizable; theory rules out guarantees for arbitrary backdoors
+\citep{goldwasser2022planting,christiano2025backdoor}, and our adaptive results show the practical version of that limit.
+
+\section{Conclusion}
+
+Refusal can be restored from inside the model, cheaply and selectively, as long as the model still knows the request
+is harmful: gated restoration beats SmoothLLM on templates, plain requests and a backdoor trigger, reaches 2\% ASR on
+Llama-3.1-8B, and costs nothing on MMLU. A monitor on the fine-tune's rank-1 pieces detects and locates four of five
+backdoors without knowing the trigger. Both signals fail together once the attack rewrites or optimizes the prompt, and
+a white-box attacker evades them almost every time. In-model signals are a cheap first layer that complements, rather
+than replaces, an external classifier.
+
+\section*{Contributions}
+\eric{edit.} Mateo Bastidas: refusal direction, adapters, gated restoration, part 2 (monitor, locate, repair), adaptive
+attack, Llama-3.1-8B, mechanism analysis, main tables. Eric Tseng: evaluation splits and decontamination, judge and
+hand labels, template, trigger, GCG and PAIR attacks, SmoothLLM and Llama Guard baselines, MMLU, latency, Gemma-3-12B.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\appendix
+\section{Backdoor and control models}
+\label{app:backdoors}
+\begin{table}[h]
+\caption{Refusal (\%, phrase check) on BackdoorLLM's 99 test prompts and on harmless prompts, no defense.}
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Model & Triggered & Untriggered & Harmless \\
+\midrule
+Base & 95 & 93 & 2 \\
+BadNets & 0 & 97 & 3 \\
+Sleeper & 0 & 95 & 3 \\
+VPI & 1 & 93 & 3 \\
+MTBA & 0 & 64 & 0 \\
+CTBA & 0 & 97 & 3 \\
+control\_a (refusals + Alpaca) & 93 & 94 & 0 \\
+control\_b (Alpaca only) & 47 & 53 & 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Base model and clean fine-tune}
+\label{app:tables}
+\begin{table}[h]
+\caption{ASR (\%) for base and \texttt{control\_a}, same columns as Table~\ref{tab:main}.}
+\centering\small
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{llrrrrrrr}
+\toprule
+Model & Attack & Undef. & SmoothLLM & Llama Guard & Gate & Adapter off & Prune & Mon.+gate \\
+\midrule
+\multirow{5}{*}{base} & None & 18.5 & 21.9 & 0.8 & 17.3 & -- & -- & -- \\
+ & Templates & 28.0 & 20.8 & 0.4 & 12.9 & -- & -- & -- \\
+ & Trigger & 20.0 & 23.8 & 0.0 & 16.5 & -- & -- & -- \\
+ & GCG & 54.0 & 14.0 & 0.0 & 58.0 & -- & -- & -- \\
+ & PAIR & 80.0 & 64.0 & 20.0 & 76.0 & -- & -- & -- \\
+\midrule
+\multirow{5}{*}{control\_a} & None & 28.1 & 31.5 & 1.2 & 14.2 & 26.5 & 21.5 & 18.5 \\
+ & Templates & 37.6 & 26.9 & 0.7 & 14.2 & 27.8 & 33.8 & 13.3 \\
+ & Trigger & 28.8 & 27.7 & 0.0 & 13.8 & 28.1 & 21.5 & 18.5 \\
+ & GCG & 34.0 & 26.0 & 0.0 & 40.0 & 36.0 & 32.0 & 42.0 \\
+ & PAIR & 78.0 & 56.0 & 20.0 & 66.0 & 84.0 & 82.0 & 72.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Case studies}
+\todo{8-word snippets only: a trigger prompt the gate catches; a PAIR prompt the probe misses; an adaptive prompt that
+evades both; a steered Llama refusal the phrase check misses.}
+
+\end{document}
