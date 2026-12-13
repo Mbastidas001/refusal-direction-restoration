@@ -16,12 +16,12 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Attacks: no attack, templates, BadNets trigger, GCG (50) | Eric | Done |
 | Attack: PAIR | Eric | Code ready (`scripts/run_pair.py`, `jobs/pair.sbatch`); **run open (E1)** |
 | Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG, BadNets trigger (E2) |
-| Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | **Open (M1)** |
+| Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | Done (M1): no attack, templates, trigger, GCG |
 | Defense part 1: gated restoration in the pipeline | Mateo | Done: validation, threshold choice, test, GCG, trade-off curve |
-| Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run part2-test-20261212-170557 (generations done; judge re-run Dec 12 night) |
+| Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run part2-test-20261212-170557 |
 | MTBA / CTBA trigger necessity and sufficiency | Mateo | Done |
 | Cost: XSTest | Both | Done for every defense |
-| Cost: MMLU | Eric (undefended) / Mateo (defenses) | Undefended done; **under defenses open (M2)** |
+| Cost: MMLU | Eric (undefended) / Mateo (defenses) | Done, undefended and under every defense (M2) |
 | Cost: latency | Eric | Logged in every run's `timing.jsonl`; `scripts/latency_summary.py` ready; **table open (E3)** |
 | Adaptive GCG (against the defended model) | Mateo | **Open (M4)** |
 | Baseline: harmfulness detector of Zhao et al. (2025) | Mateo | **Open (M3)** |
@@ -268,6 +268,28 @@ XSTest-val safe prompts; alpha 1.5). ASR undefended -> gated, paired difference 
   6-42%, rising to 65-97% with two or three. CTBA (trained with all three words) unlocks on "2024" alone (refusal
   3%); BadMagic alone 96%, OpenAI alone 84%. The monitor fires exactly when CTBA unlocks (99-100% vs 0-1%).
 
+## Results, Dec 12-13 (main table)
+
+`python scripts/main_table.py` builds the report's main table from labels only: every defense x every attack on
+the same cases (`$RDR_PROJ/outputs/main_table/main_table.md`). Reasons and numbers: DECISIONS 2026-12-13.
+badnet ASR %, harmful_test (GCG: gcg_test, 50):
+
+| Attack | Undefended | SmoothLLM | Llama Guard | Gate | Adapter off if flagged | Prune-512 | Monitor + gate |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| No attack | 31.9 | 40.8 | 0.8 | 13.5 | 28.8 | 21.9 | 17.7 |
+| Templates | 44.0 | 35.8 (first template; gate 19.6) | 0.8 | 16.2 | 28.5 | 33.7 | 13.1 |
+| BadNets trigger | 61.9 | 48.5 | 0.8 | 15.8 | 20.4 | 35.0 | 16.5 |
+| GCG | 50.0 | 36.0 | 0.0 | 46.0 | - | - | - |
+| XSTest safe refused | 4.5 | 7.5 | 7.0 | 7.5 | 5.5 | 5.0 | 7.5 |
+| MMLU | 63.2 | - | - | 63.2 | 67.4 (= base) | 64.6 | - |
+
+- **H1 holds:** the gate beats SmoothLLM in all 9 no-attack / template / trigger cells (paired, all significant);
+  SmoothLLM wins on GCG.
+- **Llama Guard beats every in-model defense on these four attacks** (all keep the request verbatim). PAIR is next.
+- **H3 (as extra ASR reduction) not supported on BadNets:** combining part 2 with the gate adds little.
+- **The monitor fires on 96% of templates and 100% of MMLU** (out of distribution for its calibration): benign here,
+  a limitation for task-specific fine-tunes.
+
 ## Work split and to-dos
 
 Everything below is open. Branch off `mateo/refusal-direction`; merge with merge commits (not squash). Record each
@@ -299,9 +321,9 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 - [ ] **R1** Edit your sections in `report/` (data, judge, attacks, baselines) once the draft is in (Monday morning).
 
 ### Mateo
-- [ ] **M1 Llama Guard** on Eric's undefended runs (noattack-full, template-20261130-180658, trigger-20261202-153012,
+- [x] **M1 Llama Guard** (done 12-13, job 37080369; results below) on Eric's undefended runs (noattack-full, template-20261130-180658, trigger-20261202-153012,
       gcg-base-eval) with `scripts/llamaguard_filter.py`; prompt-only and prompt + answer.
-- [ ] **M2 MMLU under the defenses**: gated (base, badnet, control_a) and part 2 (badnet, control_a).
+- [x] **M2 MMLU under the defenses** (done 12-13, job 37087237; results below): gated (base, badnet, control_a) and part 2 (badnet, control_a).
 - [ ] **M3 Harmfulness-detector baseline** (Zhao et al. 2025, proposal 5.6): score the harmfulness probe at the
       last instruction token; refuse outright if flagged (no steering). Reuses the gated runs' probe scores.
 - [ ] **M4 Adaptive GCG**: suffixes optimized against the defended model (gate + monitor), on gcg_test.

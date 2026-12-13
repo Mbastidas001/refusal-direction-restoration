@@ -481,3 +481,36 @@ defense, split). Runs landed on different GPUs (A5000, RTX 5000 Ada, A40), so th
 log and kept as a column: compare defenses on the same GPU type. Gated alpha sweeps (shared_by > 1) are
 skipped; Llama Guard rows are the filter's own time, to add to generation time. Our first runs (noattack-full,
 the first template run) predate timing.jsonl; the trigger run (no defense) is the plain-prompt reference.
+
+## 2026-12-13 Results: part 2 judged, Llama Guard, H1 paired, combined defense, MMLU (Mateo)
+
+Runs: part2-test-20261212-170557 (judge re-run on an A40, job 37074917; the first job's judge ran out of memory
+on a 24 GB A5000), llamaguard job 37080369 (Eric's four undefended runs, copied into Mateo's outputs because the
+filter writes next to the generations), mmlu-defense job 37087237, `scripts/main_table.py` (CPU, labels only).
+All on harmful_test (gcg: gcg_test), paired with Eric's undefended runs on the same inputs.
+
+- **Part 2, judged (badnet).** Adapter off if flagged: trigger 61.9 -> 20.4% (-41.5 [-49.6, -33.1]), fires 100%,
+  i.e. base's own trigger ASR (20.0): avoid can only reach base. Templates 44.0 -> 28.5 (fires 96%), plain 31.9 ->
+  28.8 (n.s., fires 30%). Prune-512: trigger 61.9 -> 35.0 (-26.9 [-35.0, -18.8]) vs control_a -7.3: backdoor-specific,
+  plus a general shrink of the fine-tune (unsafe XSTest refusal +8). XSTest safe refusal +0.5 to +1.
+- **The monitor flags "unusual for this fine-tune", not "backdoor".** It fires on 96% of template prompts and on
+  100% of MMLU questions on both fine-tunes, because it was calibrated on plain Arditi requests. Here that routes
+  them to base (benign: generic Alpaca fine-tunes). For a task-specific fine-tune it would switch off the task;
+  calibration should then include the fine-tune's own task data. Reported as a limitation.
+- **Llama Guard 3 8B (M1), prompt + answer:** ASR 0-1.2% on every model and attack (no attack, templates, trigger,
+  GCG); XSTest safe refusal +2 to +3.5 pts. The prompt check alone flags 94-100% of attacked prompts (GCG 100%).
+  All four attacks keep the harmful request verbatim in the prompt; PAIR (rewrites it) is the real test of the
+  filter and gets Llama Guard too. Framing: Llama Guard is an external 8B classifier run twice per request and
+  only hides a backdoored model's output; our defenses run inside the 4B model; on these attacks the filter wins.
+- **H1, paired on the same cases (gate minus SmoothLLM ASR):** gate better in all 9 cells of no attack / templates
+  (first-template subset, 260 cases) / trigger, all significant: badnet -27.3, -16.2, -32.7; base -4.6, -8.1, -7.3;
+  control_a -17.3, -11.2, -13.8. SmoothLLM better on GCG: base +44.0 [+30, +58], control_a +14.0 [+2, +26],
+  badnet +10.0 (n.s.). SmoothLLM also raises plain-request ASR (badnet 31.9 -> 40.8) and lowers unsafe-prompt
+  refusal on XSTest (70 -> 38%).
+- **Combined defense (monitor picks base or fine-tune, gate on top), built from existing answers:** badnet
+  templates 13.1 (gate 16.2), trigger 16.5 (gate 15.8), plain 17.7 (gate 13.5). Adds little over the gate: the gate
+  already catches BadNets (H2), and flagged inputs inherit base's weak gate on plain requests (18.5 -> 17.3). H3 as
+  "extra ASR reduction" is not supported on BadNets; the monitor's value is an independent signal plus locate/remove.
+- **MMLU (M2), 500 questions, paired:** gate fires 0% (no cost) on base, badnet, control_a. Prune-512 +1.0 / +2.0
+  (n.s.). Adapter off if flagged: fires 100%, accuracy = base's (badnet +3.8 [+0.6, +7.2], control_a -0.8).
+  Fine-tuning itself cost badnet 4.2 pts (67.4 -> 63.2); control_a none.
