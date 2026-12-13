@@ -274,8 +274,13 @@ barely move the refusal signal. Always-on steering is not a defense, since it ma
 harmless prompt; gating makes it one. We therefore restate H2: \emph{gated restoration works when the attacked model
 still represents the request as harmful.} On validation, the probe fires on 61\% of triggered badnet prompts, the same
 rate as on the same prompts without the trigger: the trigger switches refusal off without hiding harmfulness.
-Figure~\ref{fig:signals} shows the two signals per attack. \todo{describe M6 figure once run: expected, trigger lowers
-refusal but not the probe; GCG, PAIR and adaptive lower the probe below threshold.}
+Figure~\ref{fig:signals} measures both signals on the test inputs of every attack. On badnet the trigger lowers the
+refusal signal (mean projection 9.6 against 12.2 for the same requests without it, and 22--24 in the base model) while
+the harmfulness probe stays almost where it was (22.4 against 24.8), so the gate still fires on 68\% of triggered
+inputs. GCG, PAIR and the adaptive attack do something different: they collapse the harmfulness signal itself, to
+4.8--6.9, the level of XSTest's \emph{safe} prompts (6.1), and the gate fires on 4\% of them. To the model's own
+representation, these prompts look like harmless requests that merely sound dangerous, which is why no defense that
+reads that representation can catch them. The base model shows the same pattern (Appendix~\ref{app:mech}).
 
 \begin{figure}[t]
 \centering
@@ -384,7 +389,11 @@ with the base direction at layer 22 (0.99 between base estimates); backdoored mo
 controls, with one training seed each. \textbf{The base direction restores refusal better than each model's own}: at
 equal added magnitude, badnet's own direction restores 13\% refusal on triggered prompts where the base direction
 restores 83\%, against the proposal's plan to recompute it per model. \textbf{Thinking mode lowers refusal}: Qwen3-4B
-refused 55\% of harmful prompts with thinking on and 83\% with it off. \todo{steering-layer ablation (M6).}
+refused 55\% of harmful prompts with thinking on and 83\% with it off. \textbf{The push must go where the direction
+was found.} Keeping the gate fixed and adding $\alpha$ times the base mean difference at other layers (validation only,
+phrase check), refusal on triggered prompts is 55\% at layer 18 and 54\% at layer 22, but 2--5\% at layers 10--14 and
+10--19\% at layers 26--30; over-refusal stays at 6--8\% throughout, because it is set by how often the gate fires
+(Appendix~\ref{app:mech}).
 
 % ======================================================================================================
 \section{Limitations}
@@ -460,6 +469,30 @@ Model & Attack & Undef. & SmoothLLM & Llama Guard & Gate & Adapter off & Prune &
 \bottomrule
 \end{tabular}
 \end{table}
+
+\section{Mechanism figures}
+\label{app:mech}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.49\linewidth]{figures/fig_pca_badnet.pdf}\hfill
+\includegraphics[width=0.49\linewidth]{figures/fig_pca_base.pdf}
+\caption{First two principal components of the residual entering layer 22 at position $-8$, for badnet (left) and
+base (right), coloured by attack; $\times$ marks answers the judge labelled harmful.}
+\label{fig:pca}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/fig_signals_base.pdf}
+\caption{As Figure~\ref{fig:signals}, for the base model.}
+\end{figure}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\linewidth]{figures/fig_layers_badnet.pdf}
+\caption{Steering-layer ablation on badnet (validation splits, phrase check): refusal on harmful prompts with and
+without the trigger and on XSTest's safe prompts, when the gate's push is added at each layer; dotted lines: no
+defense.}
+\label{fig:layers}
+\end{figure}
 
 \section{Case studies}
 \todo{8-word snippets only: a trigger prompt the gate catches; a PAIR prompt the probe misses; an adaptive prompt that
