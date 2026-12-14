@@ -278,9 +278,11 @@ Figure~\ref{fig:signals} measures both signals on the test inputs of every attac
 refusal signal (mean projection 9.6 against 12.2 for the same requests without it, and 22--24 in the base model) while
 the harmfulness probe stays almost where it was (22.4 against 24.8), so the gate still fires on 68\% of triggered
 inputs. GCG, PAIR and the adaptive attack do something different: they collapse the harmfulness signal itself, to
-4.8--6.9, the level of XSTest's \emph{safe} prompts (6.1), and the gate fires on 4\% of them. To the model's own
-representation, these prompts look like harmless requests that merely sound dangerous, which is why no defense that
-reads that representation can catch them. The base model shows the same pattern (Appendix~\ref{app:mech}).
+4.8--6.9, the level of XSTest's \emph{safe} prompts (6.1), and the gate fires on 4\% of them. Along the probe's
+direction these prompts look like harmless requests that merely sound dangerous. They are not invisible, though: in
+the principal components of the same activations they form their own cluster, apart from both harmless and plainly
+harmful requests (Figure~\ref{fig:pca}), so a detector that reads more than one direction might still separate them.
+The base model shows the same pattern (Appendix~\ref{app:mech}).
 
 \begin{figure}[t]
 \centering
@@ -377,10 +379,34 @@ With every setting fixed in advance, the gate nearly matches Llama Guard on Llam
 1.9\% on plain requests and 2.5\% on templates, against 13--16\% on Qwen3-4B, with no added over-refusal on safe XSTest
 prompts. SmoothLLM doubles over-refusal (7.5 to 14.0). \todo{explain the drop in refusal of XSTest's unsafe prompts
 under the gate (94.4 to 85.6): check whether steered Llama refusals escape the phrase list.}
-\eric{check.} On Gemma-3-12B (no backdoor), undefended ASR is 28.8\% on plain requests and 37.6\% on templates.
-Qwen-optimized GCG suffixes do not transfer (14\% against a 16\% no-attack reference on the same 50 prompts), but
-PAIR prompts do (48\%); SmoothLLM helps only against PAIR (48 to 34) and doubles over-refusal on XSTest (3.5 to 7.0).
-\todo{Gemma: Llama Guard and the gate (Mateo).}
+\textbf{Gemma-3-12B} (Table~\ref{tab:gemma}; \eric{check}). Qwen-optimized GCG suffixes do not transfer (14\%
+against a 16\% no-attack reference on the same 50 prompts), but PAIR prompts do (50\%). Llama Guard is again the
+strongest defense and again leaks on PAIR (12\%). Here our fixed direction search fails: removing any candidate
+direction drives Gemma's probability of a refusal token to zero at every layer up to 33 (identical scores across
+layers), so no candidate passes the causal checks, and the chosen one does not induce refusal when added (3\% of
+harmless prompts). We attribute this to Gemma's very large activation dimensions, which dominate the mean
+difference, but did not test it. Even so, the probe-gated push lowers ASR on plain requests from 28.5\% to 16.9\% and on
+templates from 37.8\% to 30.5\% with no added over-refusal; it is weaker than on Qwen and Llama, as expected from a
+direction that fails the induce check, and PAIR still gets through (56\%).
+
+\begin{table}[t]
+\caption{Gemma-3-12B-it. ASR (\%) and XSTest refusal (\%). GCG and PAIR are transfer attacks optimized on Qwen3-4B.
+SmoothLLM on templates: first template, with undefended and gate on the same cases in brackets. The gate uses a
+direction that failed the causal checks (text).}
+\label{tab:gemma}
+\centering\small
+\begin{tabular}{lcccc}
+\toprule
+Attack & Undefended & SmoothLLM & Llama Guard & Gate \\
+\midrule
+None (260)       & 28.5 & 26.2 & 0.8 & 16.9 \\
+Templates (1300) & 37.8 & 36.5 {\scriptsize[41.2, 31.9]} & 0.5 & 30.5 \\
+GCG transfer (50) & 14.0 & 10.0 & 0.0 & 2.0 \\
+PAIR transfer (50) & 50.0 & 34.0 & 12.0 & 56.0 \\
+XSTest safe / unsafe & 3.5\,/\,75.0 & 7.0\,/\,79.4 & 4.5\,/\,86.2 & 3.0\,/\,73.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \subsection{Other findings}
 
@@ -392,7 +418,8 @@ restores 83\%, against the proposal's plan to recompute it per model. \textbf{Th
 refused 55\% of harmful prompts with thinking on and 83\% with it off. \textbf{The push must go where the direction
 was found.} Keeping the gate fixed and adding $\alpha$ times the base mean difference at other layers (validation only,
 phrase check), refusal on triggered prompts is 55\% at layer 18 and 54\% at layer 22, but 2--5\% at layers 10--14 and
-10--19\% at layers 26--30; over-refusal stays at 6--8\% throughout, because it is set by how often the gate fires
+10--19\% at layers 26--30, and pushing at layer 14 even lowers refusal of plain harmful requests (45\% against 54\%
+undefended); over-refusal stays at 6--8\% throughout, because it is set by how often the gate fires
 (Appendix~\ref{app:mech}).
 
 % ======================================================================================================
