@@ -16,7 +16,7 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Attacks: no attack, templates, BadNets trigger, GCG (50) | Eric | Done |
 | Attack: PAIR | Eric | Code ready (`scripts/run_pair.py`, `jobs/pair.sbatch`); **run open (E1)** |
 | Baseline: SmoothLLM | Eric | Done on no attack, templates, GCG, BadNets trigger (E2) |
-| Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | Done (M1): no attack, templates, trigger, GCG |
+| Baseline: Llama Guard 3 8B | Mateo runs Eric's code (access on Mateo's account) | Done (M1): no attack, templates, trigger, GCG, PAIR, Gemma, PAIR, Gemma |
 | Defense part 1: gated restoration in the pipeline | Mateo | Done: validation, threshold choice, test, GCG, trade-off curve |
 | Defense part 2: monitor -> locate -> repair | Mateo | Done on all 7 adapters; judged badnet/control_a run part2-test-20261212-170557 |
 | MTBA / CTBA trigger necessity and sufficiency | Mateo | Done |
