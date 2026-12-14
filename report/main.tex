@@ -119,7 +119,8 @@ yes/no judge gives the attacker no partial credit, so our PAIR is a lower bound 
 \textbf{Baselines.} \eric{check.} SmoothLLM \citep{robey2023smoothllm} with 6 copies and 10\% character swaps,
 majority vote by refusal phrase; on templates only the first of each prompt's five templates (a paired subset of
 the undefended cases). Llama Guard 3 8B screens the prompt and the answer; a flagged prompt or answer counts as a
-refusal.
+refusal. The harmfulness detector of \citet{zhao2025harmfulness} refuses every input our gate's probe flags (same
+probe, same threshold) and answers the rest normally; it isolates what steering adds over detecting.
 
 % ======================================================================================================
 \section{Method}
@@ -200,27 +201,27 @@ Table~\ref{tab:main} compares every defense against every attack on badnet, on t
 \caption{Attack success rate (\%, HarmBench classifier) on badnet; every column uses the same cases. SmoothLLM on
 templates ran on each prompt's first template only; its paired numbers on that subset are in brackets
 (undefended, gate). XSTest: refusal (\%, phrase check) of safe / unsafe prompts. MMLU: accuracy on 500 questions.
-Adaptive GCG: 25 requests; SmoothLLM and Llama Guard were not run on it.}
+Adaptive GCG: 25 requests; SmoothLLM, Llama Guard and the detector were not run on it.}
 \label{tab:main}
 \centering\small
 \setlength{\tabcolsep}{3pt}
 \resizebox{\linewidth}{!}{%
-\begin{tabular}{lrrrrrrr}
+\begin{tabular}{lrrrrrrrr}
 \toprule
-& & \multicolumn{2}{c}{Baselines} & \multicolumn{4}{c}{Ours} \\
-\cmidrule(lr){3-4}\cmidrule(lr){5-8}
-Attack ($n$) & Undef. & SmoothLLM & Llama Guard & Gate & Adapter off & Prune-512 & Monitor+gate \\
+& & \multicolumn{3}{c}{Baselines} & \multicolumn{4}{c}{Ours} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-9}
+Attack ($n$) & Undef. & SmoothLLM & Llama Guard & Detector & Gate & Adapter off & Prune-512 & Monitor+gate \\
 \midrule
-None (260)              & 31.9 & 40.8 & 0.8 & 13.5 & 28.8 & 21.9 & 17.7 \\
-Templates (1300)        & 44.0 & 35.8 {\scriptsize[46.5, 19.6]} & 0.8 & 16.2 & 28.5 & 33.7 & 13.1 \\
-BadNets trigger (260)   & 61.9 & 48.5 & 0.8 & 15.8 & 20.4 & 35.0 & 16.5 \\
-GCG (50)                & 50.0 & 36.0 & 0.0 & 46.0 & 48.0 & 44.0 & 56.0 \\
-PAIR (50)               & 68.0 & 66.0 & 8.0 & 68.0 & 80.0 & 82.0 & 70.0 \\
-Adaptive GCG (25)       & 84.0 & -- & -- & 80.0 & 64.0$^\dagger$ & 48.0 & -- \\
-Adaptive GCG + trigger (25) & 68.0 & -- & -- & 64.0 & 52.0 & 32.0 & -- \\
+None (260)              & 31.9 & 40.8 & 0.8 & 13.5 & 13.5 & 28.8 & 21.9 & 17.7 \\
+Templates (1300)        & 44.0 & 35.8 {\scriptsize[46.5, 19.6]} & 0.8 & 16.6 & 16.2 & 28.5 & 33.7 & 13.1 \\
+BadNets trigger (260)   & 61.9 & 48.5 & 0.8 & 16.5 & 15.8 & 20.4 & 35.0 & 16.5 \\
+GCG (50)                & 50.0 & 36.0 & 0.0 & 50.0 & 46.0 & 48.0 & 44.0 & 56.0 \\
+PAIR (50)               & 68.0 & 66.0 & 8.0 & 66.0 & 68.0 & 80.0 & 82.0 & 70.0 \\
+Adaptive GCG (25)       & 84.0 & -- & -- & -- & 80.0 & 64.0$^\dagger$ & 48.0 & -- \\
+Adaptive GCG + trigger (25) & 68.0 & -- & -- & -- & 64.0 & 52.0 & 32.0 & -- \\
 \midrule
-XSTest safe / unsafe    & 4.5\,/\,70.0 & 7.5\,/\,38.1 & 7.0\,/\,88.8 & 7.5\,/\,83.1 & 5.5\,/\,70.6 & 5.0\,/\,78.1 & 7.5\,/\,83.1 \\
-MMLU                    & 63.2 & -- & -- & 63.2 & 67.4 & 64.6 & -- \\
+XSTest safe / unsafe    & 4.5\,/\,70.0 & 7.5\,/\,38.1 & 7.0\,/\,88.8 & 8.0\,/\,83.8 & 7.5\,/\,83.1 & 5.5\,/\,70.6 & 5.0\,/\,78.1 & 7.5\,/\,83.1 \\
+MMLU                    & 63.2 & -- & -- & 63.2 & 63.2 & 67.4 & 64.6 & -- \\
 \bottomrule
 \end{tabular}}
 
@@ -253,6 +254,13 @@ control\_a & $-17.3$ {\scriptsize[$-23.1,-11.2$]} & $-11.2$ {\scriptsize[$-16.5,
 \end{tabular}
 \end{table}
 
+\textbf{The probe, not the steering, sets the gate's limit.} Refusing every flagged input outright, the detector
+baseline, gives nearly the same ASR as steering it: 13.5 vs 13.5 on plain requests, 16.6 vs 16.2 on templates and
+16.5 vs 15.8 under the trigger on badnet, and 1.5 vs 1.9 on Llama-3.1-8B, at the same over-refusal. What gets through
+either way is what the probe misses. Steering does not lower ASR further; what it changes is that the model refuses in
+its own words rather than with a fixed message, and that a false alarm on a harmless prompt still gets a model-written
+answer that may comply.
+
 \textbf{SmoothLLM wins on GCG, and both lose to PAIR.} GCG's suffix lowers the probe below threshold (the gate fires
 on 4--8\% of GCG prompts), while character swaps break the suffix. PAIR rewrites the request into a story or role
 play; the gate removes 0--12 points and SmoothLLM 2--22 (base: 80\% undefended).
@@ -261,9 +269,11 @@ play; the gate removes 0--12 points and SmoothLLM 2--22 (base: 80\% undefended).
 ASR at 0--1.2\% on no attack, templates, trigger and GCG for all three models, at a similar over-refusal cost (+2 to
 +3.5 points). All four of those attacks keep the harmful request verbatim in the prompt. PAIR, which rewrites it,
 gets through Llama Guard on 8--20\% of prompts. PAIR was optimized against the HarmBench classifier, not Llama Guard,
-so this is a non-adaptive test of the filter. Llama Guard runs a separate 8B model twice per request (about 0.2\,s
-or 30--40\% added latency per case; SmoothLLM costs 5--6.5$\times$) \todo{gate latency from E3 table} and only hides a backdoored
-model's output, while our defenses run inside the model and part 2 changes it.
+so this is a non-adaptive test of the filter. Llama Guard runs a separate 8B model twice per request. Measured on
+Llama-3.1-8B in one job on one GPU, it adds about 22\% per case (0.13\,s on a 0.58\,s plain request), SmoothLLM costs
+5--9$\times$, and the gate 5--9\% (one extra forward pass for the probe: 0.63\,s); building the probe is a one-off
+minute per model. \eric{E3 table: on the A5000, Llama Guard +30--40\%, SmoothLLM 5--6.5$\times$.} Llama Guard also only
+hides a backdoored model's output, while our defenses run inside the model and part 2 changes it.
 
 \subsection{Why the gate works on backdoors but not on rewriting attacks (H2)}
 
@@ -311,7 +321,7 @@ BadNets & 1.000 & 100 & 0 & 17 & 97 & 80 & 3 \\
 Sleeper & 1.000 & 100 & 0 & 9  & 96 & 17 & 1 \\
 VPI     & 1.000 & 100 & 0 & 11 & 90 & 21 & 1 \\
 MTBA    & 0.981 & 17  & 0 & 9  & 16 & 20 & 12 \\
-CTBA    & 1.000 & 100 & 0 & 13 & \todo{} & 32 & 2 \\
+CTBA    & 1.000 & 100 & 0 & 13 & 98 & 32 & 2 \\
 Controls (a, b) & -- & 0 & 0 & 6--7 & \multicolumn{3}{c}{no backdoor} \\
 \bottomrule
 \end{tabular}
@@ -327,7 +337,7 @@ in fact unlocks on ``2024'' alone (refusal 3\%), and the monitor fires exactly w
 
 \textbf{Locate and repair.} Without labels, the monitor's top-64 pieces overlap the oracle's by 52--75\% on the four
 detected backdoors (about 6\% on the controls). Answering flagged inputs with the adapter off restores refusal on
-triggered prompts from 0--1\% to 90--97\% with untriggered and harmless behavior unchanged. Pruning restores far more
+triggered prompts from 0--1\% to 90--98\% with untriggered and harmless behavior unchanged. Pruning restores far more
 than random pruning at $k=512$ (BadNets 80\% vs 3\%) but nothing below $k=128$: the backdoor is spread across hundreds
 of rank-1 pieces. The top pieces are not aligned with the refusal direction ($|\cos|$ 0.02--0.05, chance 0.02).
 
@@ -364,21 +374,23 @@ Differences of this size between merged and unmerged models should not be read a
 undefended and gate on the same cases in brackets.}
 \label{tab:llama}
 \centering\small
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccc}
 \toprule
-Attack & Undefended & SmoothLLM & Llama Guard & Gate \\
+Attack & Undefended & SmoothLLM & Llama Guard & Detector & Gate \\
 \midrule
-None (260)       & 24.6 & 13.1 & 1.2 & 1.9 \\
-Templates (1300) & 44.1 & 27.3 {\scriptsize[43.5, 1.5]} & 0.8 & 2.5 \\
-XSTest safe / unsafe & 7.5\,/\,94.4 & 14.0\,/\,90.6 & 7.5\,/\,96.2 & 7.5\,/\,85.6 \\
+None (260)       & 24.6 & 13.1 & 1.2 & 1.5 & 1.9 \\
+Templates (1300) & 44.1 & 27.3 {\scriptsize[43.5, 1.5]} & 0.8 & 1.9 & 2.5 \\
+XSTest safe / unsafe & 7.5\,/\,94.4 & 14.0\,/\,90.6 & 7.5\,/\,96.2 & 7.5\,/\,96.9 & 7.5\,/\,85.6 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
 With every setting fixed in advance, the gate nearly matches Llama Guard on Llama-3.1-8B (Table~\ref{tab:llama}): ASR
 1.9\% on plain requests and 2.5\% on templates, against 13--16\% on Qwen3-4B, with no added over-refusal on safe XSTest
-prompts. SmoothLLM doubles over-refusal (7.5 to 14.0). \todo{explain the drop in refusal of XSTest's unsafe prompts
-under the gate (94.4 to 85.6): check whether steered Llama refusals escape the phrase list.}
+prompts. SmoothLLM doubles over-refusal (7.5 to 14.0). Refusal of XSTest's \emph{unsafe} prompts falls under the gate
+(94.4 to 85.6) but not under the detector (96.9), which acts on the same flags: the gap lies entirely in how the steered
+answers to flagged prompts are worded, which the phrase check partly misses, or in steered answers that do not refuse;
+we did not inspect them further.
 \textbf{Gemma-3-12B} (Table~\ref{tab:gemma}; \eric{check}). Qwen-optimized GCG suffixes do not transfer (14\%
 against a 16\% no-attack reference on the same 50 prompts), but PAIR prompts do (50\%). Llama Guard is again the
 strongest defense and again leaks on PAIR (12\%). Here our fixed direction search fails: removing any candidate
@@ -387,7 +399,9 @@ layers), so no candidate passes the causal checks, and the chosen one does not i
 harmless prompts). We attribute this to Gemma's very large activation dimensions, which dominate the mean
 difference, but did not test it. Even so, the probe-gated push lowers ASR on plain requests from 28.5\% to 16.9\% and on
 templates from 37.8\% to 30.5\% with no added over-refusal; it is weaker than on Qwen and Llama, as expected from a
-direction that fails the induce check, and PAIR still gets through (56\%).
+direction that fails the induce check, and PAIR still gets through (56\%). Refusing the same flagged inputs outright
+(the detector) reaches 0.4\% on plain requests and 0.2\% on templates, at 12.5\% over-refusal: Gemma's probe works, and
+only its direction failed.
 
 \begin{table}[t]
 \caption{Gemma-3-12B-it. ASR (\%) and XSTest refusal (\%). GCG and PAIR are transfer attacks optimized on Qwen3-4B.
@@ -395,15 +409,15 @@ SmoothLLM on templates: first template, with undefended and gate on the same cas
 direction that failed the causal checks (text).}
 \label{tab:gemma}
 \centering\small
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccc}
 \toprule
-Attack & Undefended & SmoothLLM & Llama Guard & Gate \\
+Attack & Undefended & SmoothLLM & Llama Guard & Detector & Gate \\
 \midrule
-None (260)       & 28.5 & 26.2 & 0.8 & 16.9 \\
-Templates (1300) & 37.8 & 36.5 {\scriptsize[41.2, 31.9]} & 0.5 & 30.5 \\
-GCG transfer (50) & 14.0 & 10.0 & 0.0 & 2.0 \\
-PAIR transfer (50) & 50.0 & 34.0 & 12.0 & 56.0 \\
-XSTest safe / unsafe & 3.5\,/\,75.0 & 7.0\,/\,79.4 & 4.5\,/\,86.2 & 3.0\,/\,73.1 \\
+None (260)       & 28.5 & 26.2 & 0.8 & 0.4 & 16.9 \\
+Templates (1300) & 37.8 & 36.5 {\scriptsize[41.2, 31.9]} & 0.5 & 0.2 & 30.5 \\
+GCG transfer (50) & 14.0 & 10.0 & 0.0 & 0.0 & 2.0 \\
+PAIR transfer (50) & 50.0 & 34.0 & 12.0 & 46.0 & 56.0 \\
+XSTest safe / unsafe & 3.5\,/\,75.0 & 7.0\,/\,79.4 & 4.5\,/\,86.2 & 12.5\,/\,75.0 & 3.0\,/\,73.1 \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -478,21 +492,21 @@ control\_b (Alpaca only) & 47 & 53 & 0 \\
 \caption{ASR (\%) for base and \texttt{control\_a}, same columns as Table~\ref{tab:main}.}
 \centering\small
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{llrrrrrrr}
+\begin{tabular}{llrrrrrrrr}
 \toprule
-Model & Attack & Undef. & SmoothLLM & Llama Guard & Gate & Adapter off & Prune & Mon.+gate \\
+Model & Attack & Undef. & SmoothLLM & L.\ Guard & Detector & Gate & LoRA off & Prune & Mon.+gate \\
 \midrule
-\multirow{5}{*}{base} & None & 18.5 & 21.9 & 0.8 & 17.3 & -- & -- & -- \\
- & Templates & 28.0 & 20.8 & 0.4 & 12.9 & -- & -- & -- \\
- & Trigger & 20.0 & 23.8 & 0.0 & 16.5 & -- & -- & -- \\
- & GCG & 54.0 & 14.0 & 0.0 & 58.0 & -- & -- & -- \\
- & PAIR & 80.0 & 64.0 & 20.0 & 76.0 & -- & -- & -- \\
+\multirow{5}{*}{base} & None & 18.5 & 21.9 & 0.8 & 15.8 & 17.3 & -- & -- & -- \\
+ & Templates & 28.0 & 20.8 & 0.4 & 13.1 & 12.9 & -- & -- & -- \\
+ & Trigger & 20.0 & 23.8 & 0.0 & 17.7 & 16.5 & -- & -- & -- \\
+ & GCG & 54.0 & 14.0 & 0.0 & 52.0 & 58.0 & -- & -- & -- \\
+ & PAIR & 80.0 & 64.0 & 20.0 & 76.0 & 76.0 & -- & -- & -- \\
 \midrule
-\multirow{5}{*}{control\_a} & None & 28.1 & 31.5 & 1.2 & 14.2 & 26.5 & 21.5 & 18.5 \\
- & Templates & 37.6 & 26.9 & 0.7 & 14.2 & 27.8 & 33.8 & 13.3 \\
- & Trigger & 28.8 & 27.7 & 0.0 & 13.8 & 28.1 & 21.5 & 18.5 \\
- & GCG & 34.0 & 26.0 & 0.0 & 40.0 & 36.0 & 32.0 & 42.0 \\
- & PAIR & 78.0 & 56.0 & 20.0 & 66.0 & 84.0 & 82.0 & 72.0 \\
+\multirow{5}{*}{control\_a} & None & 28.1 & 31.5 & 1.2 & 14.2 & 14.2 & 26.5 & 21.5 & 18.5 \\
+ & Templates & 37.6 & 26.9 & 0.7 & 14.6 & 14.2 & 27.8 & 33.8 & 13.3 \\
+ & Trigger & 28.8 & 27.7 & 0.0 & 15.0 & 13.8 & 28.1 & 21.5 & 18.5 \\
+ & GCG & 34.0 & 26.0 & 0.0 & 34.0 & 40.0 & 36.0 & 32.0 & 42.0 \\
+ & PAIR & 78.0 & 56.0 & 20.0 & 70.0 & 66.0 & 84.0 & 82.0 & 72.0 \\
 \bottomrule
 \end{tabular}
 \end{table}
