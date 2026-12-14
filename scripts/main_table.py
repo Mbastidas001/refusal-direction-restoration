@@ -68,7 +68,7 @@ RUNS_LLAMA = {
 GEMMA_RUN = "gemma-20261212-233659"
 RUNS_GEMMA = {a: dict(undefended=(GEMMA_RUN, "none"), smoothllm=(GEMMA_RUN, "smoothllm-v1" if a == "template" else "smoothllm"),
                       gate=(GEMMA_RUN, "gated")) for a in ("none", "template", "gcg", "pair")}
-ORDER = ["undefended", "smoothllm", "llamaguard", "gate", "lora_off", "lora_prune", "combined"]
+ORDER = ["undefended", "smoothllm", "llamaguard", "detector", "gate", "lora_off", "lora_prune", "combined"]
 _cache = {}
 
 
@@ -120,12 +120,16 @@ def table(model, split, attack, dirs, gate_base):
     lg = llamaguard(spec["undefended"][0], model, split, attack, dirs, C["undefended"])
     if lg is not None:
         C["llamaguard"] = lg
+    if "gate" in C:   # M3, Zhao et al.'s detector: the gate's probe flags -> refuse; else the undefended answer
+        und, gm = C["undefended"], C["gate"]
+        C["detector"] = {k: (dict(und[k], label=0 if und[k]["label"] in (0, 1) else und[k]["label"], kw=0)
+                             if gm[k]["flagged"] else und[k]) for k in und if k in gm}
     if "lora_off" in C and "gate" in C and gate_base is not None:
         off, gm = C["lora_off"], C["gate"]
         C["combined"] = {k: (gate_base[k] if off[k]["flagged"] else gm[k]) for k in off if k in gm and k in gate_base}
     full = {n: c for n, c in C.items() if n != "smoothllm"}      # SmoothLLM: subset, handled separately
     keys = sorted(set.intersection(*(set(c) for c in full.values())))
-    hashes = lambda k: {c[k]["input_hash"] for n, c in full.items() if n not in ("llamaguard", "combined")}
+    hashes = lambda k: {c[k]["input_hash"] for n, c in full.items() if n not in ("llamaguard", "combined", "detector")}
     bad = sum(len(hashes(k)) > 1 for k in keys)
     if bad:
         return dict(error=f"{bad} inputs differ between runs")
