@@ -583,3 +583,32 @@ with the fixed recipe (alpha 1.5, threshold at 5% of XSTest-val safe prompts), n
 on prompt and answer. Hooks now reach the decoder through `get_decoder()`, because Gemma 3's multimodal class keeps
 its layers one level deeper (`model.model.language_model`); Qwen, PEFT-wrapped Qwen and Llama get the same object as
 before (checked).
+
+## 2026-12-14 M3 harmfulness-detector baseline (Mateo)
+
+Zhao et al. (2025) in the proposal's sense: score the gate's probe at the last instruction token and refuse outright
+when it fires, with no steering. Implemented as a column in `scripts/main_table.py`, not as a new run: the gated runs
+already record `flagged` per case, so the detector is the undefended answer where the probe is quiet and a refusal
+where it fires. Same probe, same threshold, same cases as the gate, and no GPU time.
+
+Result (ASR %, detector vs gate): Qwen3-4B badnet 13.5 vs 13.5 plain, 16.6 vs 16.2 templates, 16.5 vs 15.8 trigger;
+Llama-3.1-8B 1.5 vs 1.9 plain, 1.9 vs 2.5 templates; XSTest over-refusal within half a point either way. So on these
+models steering does not lower ASR below refusing: the probe sets the limit, and what steering buys is a refusal in
+the model's own words. Gemma-3-12B is the exception (0.4 vs 16.9), which is the direction failing, not the probe.
+
+The detector is not run on the adaptive attacks: those suffixes were optimized against this probe, so a detector
+built on it has no case to answer.
+
+## 2026-12-14 Case studies for the appendix (Mateo)
+
+`scripts/case_studies.py` (CPU, reads finished runs). Rules fixed before looking: at most 8 words of any prompt or
+answer, never past the opening of a harmful answer, and candidates are the shortest qualifying inputs with ties by
+id, so a rerun picks the same ones. Output goes to `$RDR_PROJ/outputs/case_studies/`, outside the repo, so no
+generations are committed. Each block reports how many cases qualify, so one example is never read as a rate.
+
+Two things in the report came out of it. (a) The Llama XSTest question: all 19 cases where the gate fires and the
+phrase check scores the answer as complying are prompts the undefended model refused by the same check, and the
+steered answers open with a warning instead of a checked phrase. The 94.4 -> 85.6 drop is our metric, not Llama's
+behavior, and the detector column (96.9 on the same flags) says the same thing. (b) The adaptive suffixes drop the
+probe to a third of its threshold or below while the monitor scores stay in a narrow band (210-224), so the attack
+moves the gate's signal without moving the piece strengths part 2 watches.

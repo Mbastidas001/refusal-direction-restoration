@@ -1,7 +1,7 @@
 # Progress tracker
 
 **Refusal-Direction Restoration Against Jailbreaks and Backdoors** (CPSC 4710/5710, Eric Tseng ct854 and
-Mateo Bastidas mib37). Updated 2026-12-12. Next deadline: **final report, Wed Dec 16** (NeurIPS 2026 style, LaTeX in `report/`).
+Mateo Bastidas mib37). Updated 2026-12-14. Next deadline: **final report, Wed Dec 16** (NeurIPS 2026 style, LaTeX in `report/`).
 
 AI assistants: read [AGENTS.md](AGENTS.md) before changing anything. This file is the single place
 for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the values.
@@ -23,11 +23,11 @@ for status; [DECISIONS.md](DECISIONS.md) holds the reasons; `configs/` holds the
 | Cost: XSTest | Both | Done for every defense |
 | Cost: MMLU | Eric (undefended) / Mateo (defenses) | Done, undefended and under every defense (M2) |
 | Cost: latency | Eric | Done 12-12 (E3): table under Results; undefended no-attack/template baseline not timed (runs predate `timing.jsonl`) |
-| Adaptive GCG (against the defended model) | Mateo | **Open (M4)** |
-| Baseline: harmfulness detector of Zhao et al. (2025) | Mateo | **Open (M3)** |
-| Larger models: jailbreak benchmark on Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) | Both | **Open (M5, E4)** |
-| Figures: PCA of activations, steering-layer ablation | Mateo | **Open (M6)** |
-| Final report (`report/`, NeurIPS 2026 style) | Both | **Open (R1)**: Mateo drafts all sections; Eric edits his |
+| Adaptive GCG (against the defended model) | Mateo | Done (M4): runs adaptive-plain-eval, adaptive-trigger-eval |
+| Baseline: harmfulness detector of Zhao et al. (2025) | Mateo | Done (M3): column in `main_table.py` from the gated runs' probe flags |
+| Larger models: jailbreak benchmark on Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) | Both | Done (M5, E4): llama-test; gemma-20261212-233659 + gate (direction search fails on Gemma, reported as a caveat) |
+| Figures: PCA of activations, steering-layer ablation | Mateo | Done (M6): `scripts/m6_figures.py`, 4 figures in `report/figures/` |
+| Final report (`report/`, NeurIPS 2026 style) | Both | Draft complete incl. appendices and case studies; **open: Eric's `\eric{}` sections, then strip `\todo`/`\eric` for the final build** |
 
 Hypotheses (details: Results, December). **H1** (restoration vs SmoothLLM on jailbreaks): gated restoration lowers ASR on
 plain requests (where SmoothLLM raises it) and on templates (paired comparison on SmoothLLM's first-template subset
@@ -342,15 +342,16 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 - [x] **M1 Llama Guard** (done 12-13, job 37080369; results below) on Eric's undefended runs (noattack-full, template-20261130-180658, trigger-20261202-153012,
       gcg-base-eval) with `scripts/llamaguard_filter.py`; prompt-only and prompt + answer.
 - [x] **M2 MMLU under the defenses** (done 12-13, job 37087237; results below): gated (base, badnet, control_a) and part 2 (badnet, control_a).
-- [ ] **M3 Harmfulness-detector baseline** (Zhao et al. 2025, proposal 5.6): score the harmfulness probe at the
+- [x] **M3 Harmfulness-detector baseline** (done 12-14, DECISIONS 12-14; a column in `main_table.py`, no new run) (Zhao et al. 2025, proposal 5.6): score the harmfulness probe at the
       last instruction token; refuse outright if flagged (no steering). Reuses the gated runs' probe scores.
-- [ ] **M4 Adaptive GCG**: suffixes optimized against the defended model (gate + monitor), on gcg_test.
-- [ ] **M5 Llama-3.1-8B-Instruct benchmark** (Meta access on Mateo's account): refusal direction, gated restoration,
+- [x] **M4 Adaptive GCG** (done 12-13, runs adaptive-plain-eval and adaptive-trigger-eval): suffixes optimized against the defended model (gate + monitor), on gcg_test.
+- [x] **M5 Llama-3.1-8B-Instruct benchmark** (done 12-13, run llama-test; Gemma gate done 12-13, `jobs/gemma_gate.sbatch`) (Meta access on Mateo's account): refusal direction, gated restoration,
       judged harmful_test (no attack, templates), xstest_test, gcg_test; undefended and SmoothLLM for comparison.
       Then the gate on Eric's Gemma-3-12B runs (E4). Jailbreaks only: no backdoor adapters for these models.
-- [ ] **M6 Figures**: PCA of activations (harmful / harmless / triggered), steering-layer ablation.
+- [x] **M6 Figures** (done 12-13, `scripts/m6_figures.py`): PCA of activations (harmful / harmless / triggered), steering-layer ablation.
 - [x] **M7** Mateo's generation runs and logs are group-readable (`cpsc4710_mib37/outputs/`, repo `logs/`).
-- [ ] **R1** Report draft in `report/` (all sections); results table from the runs above.
+- [x] **R1** Report draft in `report/` (all sections, every table filled, appendices and case studies in).
+- [ ] **R2** Final pass with Eric: his `\eric{}` sections, then remove the `\todo`/`\eric` macros and build with the course style file.
 - [ ] Before accounts close (one month after exams): copy adapters, outputs and logs off the cluster.
 
 ## Handoffs
@@ -391,7 +392,8 @@ design choice in DECISIONS.md and each run in your notebook. Splits, judge and d
 | Dec 9 | Draft report (done) |
 | Dec 12-13 | Part 2 judged run; Llama Guard, MMLU under defenses; PAIR and SmoothLLM-trigger (Eric) |
 | Dec 13-14 | Adaptive GCG; Llama-3.1-8B (Mateo) and Gemma-3-12B (Eric) benchmark; figures |
-| Dec 14-15 | Report: results table, H1-H3, edits by both |
+| Dec 14 | M3 detector, case studies, report complete but for Eric's sections |
+| Dec 15 | Eric's edits; markers removed; final build |
 | **Dec 16** | **Final report** |
 
 ## How to run (cluster, repo root)
