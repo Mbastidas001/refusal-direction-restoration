@@ -1,0 +1,18 @@
+# Python 3.11. Versions from the conda environment our cluster jobs used (Eric's copy, 2026-12-14).
+torch==2.15.0
+transformers==5.22.2
+tokenizers==0.23.3
+safetensors==0.8.0
+accelerate==1.15.0
+peft==0.21.2
+bitsandbytes==0.50.2
+huggingface_hub==2.4.0
+datasets==5.2.0
+sentencepiece==0.2.3
+protobuf==7.36.2
+numpy==2.4.6
+pandas==3.1.1
+PyYAML==6.0.3
+tqdm==4.70.1
+# Figures only (scripts/m6_figures.py plot); not in that environment, so not pinned.
+matplotlib
